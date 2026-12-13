@@ -23,7 +23,7 @@ COPY server/src server/src
 COPY --from=client-build /app/client/dist client/dist
 RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
-VOLUME /app/data
+
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
