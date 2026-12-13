@@ -1,0 +1,68 @@
+/* In-game heads-up display, laid out like the mockup. */
+.hud { position: absolute; inset: 0; pointer-events: none; }
+.corner { position: absolute; width: 22px; height: 22px; border: 0 solid color-mix(in srgb, var(--accent) 50%, transparent); }
+.corner.tl { left: 20px; top: 20px; border-left-width: 2px; border-top-width: 2px; }
+.corner.tr { right: 20px; top: 20px; border-right-width: 2px; border-top-width: 2px; }
+.corner.bl { left: 20px; bottom: 20px; border-left-width: 2px; border-bottom-width: 2px; }
+.corner.br { right: 20px; bottom: 20px; border-right-width: 2px; border-bottom-width: 2px; }
+[data-theme='horror'] .corner { display: none; }
+
+.hud .lbl { font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; color: var(--muted); }
+[data-theme='horror'] .hud .lbl { font-family: var(--head); font-size: 13px; letter-spacing: 0.3em; }
+.hud-score { position: absolute; left: 52px; top: 38px; }
+.hud-score b { display: block; font-family: var(--mono); font-weight: 700; font-size: 32px; }
+.hud-score .combo { margin-top: 4px; font-family: var(--mono); font-size: 13px; color: var(--accent); }
+
+.hud-mid { position: absolute; left: 470px; top: 38px; width: 500px; text-align: center; }
+.hud-mid .lvl { font-family: var(--head); font-weight: var(--head-weight); font-size: 15px; letter-spacing: 0.22em; text-transform: uppercase; }
+[data-theme='horror'] .hud-mid .lvl { font-size: 20px; letter-spacing: 0.3em; }
+.hud-mid .bar { width: 300px; margin: 10px auto 0; height: 3px; }
+.hud-mid .time { margin-top: 8px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; color: var(--muted); }
+
+.hud-speed { position: absolute; right: 52px; top: 34px; display: flex; gap: 28px; align-items: flex-end; text-align: right; }
+.hud-speed .acc { font-family: var(--mono); font-weight: 600; font-size: 24px; }
+.hud-speed .wpm { font-family: var(--mono); font-weight: 700; font-size: 44px; line-height: 1; color: var(--accent); }
+.hud-speed .wpm.below { color: var(--text); }
+
+.hud-weapon { position: absolute; left: 52px; bottom: 44px; }
+.hud-weapon .name { margin-top: 4px; font-family: var(--head); font-weight: var(--head-weight); font-size: 18px; letter-spacing: 0.12em; text-transform: uppercase; }
+.hud-weapon .state { font-family: var(--mono); font-size: 13px; color: var(--ok); margin-left: 8px; }
+.hud-weapon .state.jam { color: var(--bad); animation: blink 0.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.readout {
+  position: absolute; left: 300px; bottom: 40px; width: 840px; padding: 14px 22px; background: var(--panel);
+  border: 1px solid var(--line); border-top: 2px solid var(--accent);
+}
+[data-theme='horror'] .readout { border: 0; border-top: 1px solid var(--accent); }
+.readout .head { display: flex; justify-content: space-between; }
+.readout .line { margin-top: 8px; font-family: var(--mono); font-size: 26px; white-space: pre; overflow: hidden; height: 36px; }
+.readout .line .done { color: var(--ok); }
+.readout .line .cur { color: #fff; border-bottom: 3px solid var(--accent); }
+.readout .line .rest { color: var(--muted); }
+.readout .idle { font-family: var(--body); font-size: 16px; color: var(--muted); white-space: normal; padding-top: 6px; }
+
+.hud-lives { position: absolute; right: 52px; bottom: 44px; text-align: right; }
+.hud-lives .cells { margin-top: 8px; display: flex; gap: 4px; justify-content: flex-end; }
+.hud-lives .cell { width: 22px; height: 10px; background: var(--text); }
+.hud-lives .cell.off { background: rgba(255, 255, 255, 0.12); }
+[data-theme='horror'] .hud-lives .cells { gap: 8px; }
+[data-theme='horror'] .hud-lives .cell { width: 10px; height: 10px; transform: rotate(45deg); background: #c1272d; }
+[data-theme='horror'] .hud-lives .cell.off { background: transparent; border: 1px solid #5a3a38; }
+
+.banner {
+  position: absolute; left: 0; right: 0; top: 250px; text-align: center; pointer-events: none;
+  animation: banner 2.2s ease-out forwards;
+}
+.banner .t { font-family: var(--head); font-weight: 700; font-size: 52px; letter-spacing: 0.16em; text-transform: uppercase; }
+.banner .s { margin-top: 10px; font-family: var(--mono); font-size: 16px; letter-spacing: 0.24em; color: var(--accent); text-transform: uppercase; }
+.banner.small { top: 200px; animation-duration: 1.6s; }
+.banner.small .t { font-size: 34px; color: var(--accent); }
+.banner.small .s { color: var(--muted); }
+.banner.small.warn .t { color: var(--bad); }
+@keyframes banner { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+.overlay { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 78%, transparent); display: grid; place-items: center; }
+.overlay .box { width: 420px; padding: 30px 32px; background: var(--panel-solid); border: 1px solid var(--line-strong); text-align: center; }
+.overlay .box h2 { font-family: var(--head); font-weight: 700; font-size: 28px; letter-spacing: 0.2em; margin-bottom: 22px; }
+.overlay .stack { display: flex; flex-direction: column; gap: 10px; }

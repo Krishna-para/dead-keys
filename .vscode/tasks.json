@@ -1,0 +1,15 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Dev: client + server",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    { "label": "Test server", "type": "npm", "script": "test", "problemMatcher": [], "group": "test" },
+    { "label": "Build client", "type": "npm", "script": "build", "problemMatcher": [] }
+  ]
+}

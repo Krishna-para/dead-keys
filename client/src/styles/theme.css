@@ -1,0 +1,88 @@
+/* Colours and fonts for the two environments. The <html> element gets data-theme="tactical" or "horror". */
+:root,
+[data-theme='tactical'] {
+  --bg: #0a0c0f;
+  --panel: rgba(12, 16, 20, 0.86);
+  --panel-solid: #0e1216;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #e6eaf0;
+  --muted: #8a94a3;
+  --dim: #6b7482;
+  --accent: #3fd0e6;
+  --accent-soft: rgba(63, 208, 230, 0.08);
+  --accent-ink: #061014;
+  --ok: #7fe3a5;
+  --bad: #ff5a5f;
+  --head: 'Chakra Petch', system-ui, sans-serif;
+  --head-weight: 600;
+  --head-track: 0.14em;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --body: Inter, system-ui, sans-serif;
+}
+
+[data-theme='horror'] {
+  --bg: #070606;
+  --panel: rgba(14, 9, 9, 0.88);
+  --panel-solid: #100a0a;
+  --line: rgba(255, 235, 225, 0.08);
+  --line-strong: rgba(255, 235, 225, 0.16);
+  --text: #e8e2dc;
+  --muted: #a89a92;
+  --dim: #85776f;
+  --accent: #e0444b;
+  --accent-soft: rgba(224, 68, 75, 0.09);
+  --accent-ink: #0b0505;
+  --ok: #d8c9b8;
+  --bad: #ff4a50;
+  --head: Oswald, 'Arial Narrow', sans-serif;
+  --head-weight: 600;
+  --head-track: 0.2em;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+body {
+  background: #000;
+  color: var(--text);
+  font-family: var(--body);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#root { display: grid; place-items: center; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* The stage keeps 2:1 on any window. Everything inside is laid out at 1440x720 and scaled. */
+.stage {
+  position: relative;
+  width: min(100vw, 200vh);
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  background: var(--bg);
+}
+.ui {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 720px;
+  transform-origin: 0 0;
+  transform: scale(var(--k, 1));
+}
+.scene-canvas, .game-canvas { position: absolute; inset: 0; width: 1440px; height: 720px; display: block; }
+.scene-fade { position: absolute; inset: 0; pointer-events: none; }
+.scene-fade.menu { background: linear-gradient(90deg, var(--bg) 0%, var(--bg) 28%, transparent 58%); }
+.scene-fade.page { background: color-mix(in srgb, var(--bg) 93%, transparent); }
+
+.toast {
+  position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 20;
+  padding: 12px 22px; background: var(--panel-solid); border: 1px solid var(--accent);
+  font-family: var(--mono); font-size: 13px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

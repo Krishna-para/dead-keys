@@ -1,0 +1,28 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import Stage from './components/Stage.jsx';
+import MenuPage from './pages/MenuPage.jsx';
+import SetupPage from './pages/SetupPage.jsx';
+import GamePage from './pages/GamePage.jsx';
+import LoadoutPage from './pages/LoadoutPage.jsx';
+import StatsPage from './pages/StatsPage.jsx';
+import LeaderboardPage from './pages/LeaderboardPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
+import HowToPlayPage from './pages/HowToPlayPage.jsx';
+
+export default function App() {
+  return (
+    <Stage>
+      <Routes>
+        <Route path="/" element={<MenuPage />} />
+        <Route path="/setup" element={<SetupPage />} />
+        <Route path="/play" element={<GamePage />} />
+        <Route path="/loadout" element={<LoadoutPage />} />
+        <Route path="/stats" element={<StatsPage />} />
+        <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/how-to-play" element={<HowToPlayPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Stage>
+  );
+}

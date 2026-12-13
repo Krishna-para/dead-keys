@@ -1,0 +1,31 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import '@fontsource/chakra-petch/600.css';
+import '@fontsource/chakra-petch/700.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/jetbrains-mono/700.css';
+import '@fontsource/oswald/500.css';
+import '@fontsource/oswald/600.css';
+import App from './App.jsx';
+import { SettingsProvider } from './context/SettingsContext.jsx';
+import { ProgressProvider } from './context/ProgressContext.jsx';
+import './styles/theme.css';
+import './styles/ui.css';
+import './styles/hud.css';
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <BrowserRouter>
+      <SettingsProvider>
+        <ProgressProvider>
+          <App />
+        </ProgressProvider>
+      </SettingsProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);

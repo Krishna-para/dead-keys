@@ -1,0 +1,85 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS players (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS runs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  mode        TEXT NOT NULL,
+  session     TEXT NOT NULL DEFAULT 'endless',
+  level       INTEGER NOT NULL DEFAULT 1,
+  cleared     INTEGER NOT NULL DEFAULT 0,
+  score       INTEGER NOT NULL,
+  wpm         REAL NOT NULL,
+  accuracy    REAL NOT NULL,
+  max_combo   INTEGER NOT NULL,
+  kills       INTEGER NOT NULL,
+  duration    REAL NOT NULL,
+  correct     INTEGER NOT NULL,
+  wrong       INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_runs_player ON runs(player_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_runs_board  ON runs(mode, score DESC);
+
+-- Per-key lifetime stats used to find each player's weak keys.
+-- Values are REAL because old data is decayed over time (see keyStats.model.js).
+CREATE TABLE IF NOT EXISTS key_stats (
+  player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  key         TEXT NOT NULL,
+  attempts    REAL NOT NULL DEFAULT 0,
+  errors      REAL NOT NULL DEFAULT 0,
+  time_total  REAL NOT NULL DEFAULT 0,
+  time_count  REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (player_id, key)
+);
+`;
+
+// Version 1 had "difficulty" and "wave" columns and no levels.
+// Old runs are copied into the new table (as endless runs at level 1, not cleared).
+function migrate(db) {
+  const cols = new Set(db.prepare('PRAGMA table_info(runs)').all().map((c) => c.name));
+  if (cols.has('level')) return;
+  db.transaction(() => {
+    db.exec('ALTER TABLE runs RENAME TO runs_v1');
+    db.exec('DROP INDEX IF EXISTS idx_runs_player');
+    db.exec('DROP INDEX IF EXISTS idx_runs_board');
+    db.exec(SCHEMA);
+    db.exec(`INSERT INTO runs (player_id, mode, score, wpm, accuracy, max_combo, kills, duration, correct, wrong, created_at)
+             SELECT player_id, CASE WHEN mode = 'code' THEN 'code' ELSE 'words' END, score, wpm, accuracy, max_combo,
+                    kills, duration, correct, wrong, created_at
+             FROM runs_v1`);
+    db.exec('DROP TABLE runs_v1');
+  })();
+}
+
+// The game used to be called Typing Ninja. If only the old database file exists, rename it so progress is kept.
+function adoptOldDatabase(file) {
+  const old = path.join(path.dirname(file), 'typing-ninja.db');
+  if (path.basename(file) !== 'dead-keys.db' || fs.existsSync(file) || !fs.existsSync(old)) return;
+  for (const ext of ['', '-wal', '-shm']) {
+    if (fs.existsSync(old + ext)) fs.renameSync(old + ext, file + ext);
+  }
+  console.log(`Moved ${old} to ${file}`);
+}
+
+/** Opens (and creates, if needed) the SQLite database. Use ':memory:' for tests. */
+export function openDb(file) {
+  if (file !== ':memory:') {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    adoptOldDatabase(file);
+  }
+  const db = new Database(file);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.exec(SCHEMA);
+  migrate(db);
+  return db;
+}

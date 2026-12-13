@@ -1,0 +1,12 @@
+services:
+  dead-keys:
+    build: .
+    image: dead-keys
+    ports:
+      - "4000:4000"        # open http://localhost:4000
+    volumes:
+      - dead-keys-data:/app/data   # keeps the SQLite database between restarts
+    restart: unless-stopped
+
+volumes:
+  dead-keys-data:
