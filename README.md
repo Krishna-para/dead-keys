@@ -1,148 +1,261 @@
-# Dead Keys
+<div align="center">
 
-A dark, cinematic zombie typing game that trains real typing skill.
-Zombies walk toward your ninja carrying words or whole sentences. **Every correct key fires a shot; finish the text to kill.** A typo jams your weapon.
+# DEAD KEYS
 
-The name: a *dead key* is a real keyboard key that types nothing on its own, and here the keys fight the dead.
+**A dark, cinematic zombie typing game that actually trains your typing.**
 
-Built with **React (Vite)**, **Node.js + Express** and **SQLite**.
+Every correct key fires a shot. Finish the word to drop the zombie. One typo jams your weapon.
+
+[**▶ Play it live**](https://dead-keys-server-production.up.railway.app) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Run locally](#getting-started) &nbsp;·&nbsp; [Architecture](#architecture)
+
+![React](https://img.shields.io/badge/React-19-20232a?logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white)
+![Railway](https://img.shields.io/badge/Deployed%20on-Railway-0B0D0E?logo=railway&logoColor=white)
+
+<img src="docs/screenshots/menu.jpg" alt="Dead Keys main menu: a ninja silhouette facing zombies in a night city" width="900">
+
+</div>
+
+> **Why the name?** A *dead key* is a real keyboard key that types nothing on its own. Here, every key fights the dead.
+
+---
+
+## Why I built it
+
+Typing tests are boring, and most typing games reward mashing keys. Dead Keys is built around how typing actually improves:
+
+- **Accuracy before speed:** a typo jams your weapon, so clean typing is the fastest way to win.
+- **Practice your weak spots:** the game tracks every key you miss or hit slowly and feeds you more words that use them.
+- **The right level of pressure:** each level has a target speed, and zombies arrive exactly as fast as someone typing at that speed can clear them.
+- **Feedback you can act on:** after every run you get a WPM chart, consistency score and a heatmap of your mistakes.
+
+## Screenshots
+
+| Tactical City | Dark Horror |
+|---|---|
+| <img src="docs/screenshots/gameplay-tactical.jpg" alt="Typing a sentence carried by a brute zombie, with tracer rounds and shell casings" width="440"> | <img src="docs/screenshots/gameplay-horror.jpg" alt="Dark Horror environment: a horde of zombies with sentence plates in a foggy graveyard" width="440"> |
+| **Mission setup and level path** | **Debrief after a run** |
+| <img src="docs/screenshots/setup.jpg" alt="Setup screen with content type, options, session, environment, level path and zombie speed" width="440"> | <img src="docs/screenshots/debrief.jpg" alt="Debrief screen with WPM over time, stats and an error heatmap keyboard" width="440"> |
+| **A level 10 horde** | **Loadout** |
+| <img src="docs/screenshots/horde.jpg" alt="A level 10 horde arriving at once, each zombie with a different first letter" width="440"> | <img src="docs/screenshots/loadout.jpg" alt="Loadout screen with characters, weapons and gear colours" width="440"> |
 
 ## Features
 
-- **Level path to pro speed:** 10 levels from Recruit (20 WPM) to Grandmaster (100 WPM). Clear a level by hitting its target WPM with 95%+ accuracy. Zombies arrive exactly as fast as someone typing at the target can clear them, and a faster typist is never left waiting.
-- **Hordes:** every level sends a group of zombies at once (first at 15 s, then every 25 s), 3 at level 1 up to 6 at level 10, paced so a player at the target speed can clear them.
-- **What to type:** Words, Sentences (a brute zombie carries a whole sentence), Quotes, or Code. Toggles for punctuation, numbers and capitals. Sessions of 30, 60 or 120 seconds, or Endless.
-- **Two environments:** Tactical City (cyan, clean HUD) and Dark Horror (blood red, fog, film grain). The whole interface, fonts and sounds switch with it.
-- **Real weapon feel:** muzzle flash, tracer rounds, ejected shell casings, impact sparks, recoil and screen shake. SMG, shuriken and kunai.
-- **Sound:** layered gunshots, casing tinks, hits, zombie growls, ambience per environment, all generated in the browser (no files needed). Real recordings can be dropped in; see `client/public/sounds/README.md`.
-- **Training data:** weak-key tracking (your weak keys appear more often), a debrief with a WPM chart, consistency, typos and a keyboard heatmap, and a stats dashboard.
-- **Loadout:** 4 characters with perks and 3 weapons, unlocked by level, plus gear colours.
+**Gameplay**
+- Type the first letter of any zombie's text to lock on, then every correct key fires a shot.
+- **Brute zombies** carry a whole sentence, so spaces, punctuation and rhythm all count.
+- **Hordes:** every level sends a group of 3–6 zombies at once (first at 15 s, then every 25 s), paced so they're always clearable at the target speed.
+- Zombie types: runners, tanks and armored zombies that hide letters as `_`.
+- Real weapon feel: muzzle flash, tracer rounds, ejected shell casings, impact sparks, recoil and screen shake.
 
-## Quick start (VS Code)
+**Training**
+- **10-level path** from 20 WPM (Recruit) to 100 WPM (Grandmaster).
+- Content: **Words, Sentences, Quotes or Code**, with toggles for punctuation, numbers and capitals.
+- Sessions of 30, 60 or 120 seconds, or Endless.
+- Zombie speed: By level, Normal, Fast or Insane, plus an optional speed-up every 20 seconds.
+- Weak-key training, a WPM-over-time chart, a consistency score and an error heatmap.
 
-Requires **Node.js 22 or newer** (`node -v`).
+**Presentation**
+- Two environments, **Tactical City** and **Dark Horror**, with their own colours, fonts, backgrounds and ambience.
+- Sound generated in the browser with the Web Audio API: layered gunshots, casing clinks, zombie growls and ambience. No audio files are required; real recordings can be dropped in.
+- Loadout: 4 characters with perks and 3 weapons (SMG, shuriken, kunai), unlocked by level.
+- Shared leaderboard per content type, plus a stats dashboard.
+- Works offline: if the server is unreachable, progress is saved in the browser.
 
-```bash
-npm install        # installs client and server (npm workspaces)
-npm run dev        # starts both: React on :5173, Express on :4000
+## How it works
+
+### Clearing a level
+A run clears its level when **all three** are true:
+
+1. **Speed:** WPM at or above the level's target.
+2. **Accuracy:** 95% or higher.
+3. **Finished:** a timed session survived to the end, or 60+ seconds of Endless.
+
+| Level | Name | Target | Unlocks when cleared |
+|---:|---|---:|---|
+| 1 | Recruit | 20 WPM | Shuriken |
+| 2 | Cadet | 25 WPM | Fire character |
+| 3 | Scout | 30 WPM | Kunai |
+| 4 | Operative | 35 WPM | Ice character |
+| 5 | Striker | 40 WPM | |
+| 6 | Specialist | 50 WPM | Thunder character |
+| 7 | Shadow | 60 WPM | |
+| 8 | Phantom | 70 WPM | |
+| 9 | Ronin | 85 WPM | |
+| 10 | Grandmaster | 100 WPM | |
+
+The server decides whether a run cleared its level, using the same rule as the client (`server/src/utils/levels.js`).
+
+### Pacing
+- The gap between zombies equals the time a player typing at the target WPM needs for the previous text. Players at the target keep up exactly, and slower players get overrun.
+- When the field is empty, the next zombie spawns immediately, so fast typists are never left waiting.
+- WPM counts correct characters plus one for each finished word (the space), divided by 5, per minute, the same way typing tests count.
+
+### Weak-key training
+Every keystroke updates per-key stats (attempts, errors, time between keys). A key's *weakness* combines its error rate with how much slower it is than your average. Word picking is weighted by weakness, so the keys you struggle with show up more until they improve. Old data decays so the stats follow how you type now.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React UI<br/>menus, HUD, debrief]
+    ENG[Game engine<br/>plain JS + canvas]
+    LS[(localStorage<br/>offline copy)]
+    UI <--> ENG
+    UI --> LS
+  end
+  subgraph Server[Express on Node.js]
+    API[REST API<br/>validation, rate limit]
+    DB[(SQLite)]
+    API --> DB
+  end
+  UI -- "/api/*" --> API
+  Server -- "serves the built React app" --> Browser
 ```
 
-Open **http://localhost:5173**. The React dev server forwards `/api` calls to Express, and edits reload instantly.
+- **The game engine knows nothing about React.** `client/src/game/` is plain JavaScript drawing on a `<canvas>`. React starts and stops it through one hook (`useGameLoop`) and receives HUD snapshots about 10 times a second, so the game loop never re-renders React.
+- **One deployable unit.** A multi-stage `Dockerfile` builds the React app, then runs Express, which serves both the game and the API on one port.
+- **No accounts.** Each browser gets a random player ID, sent in an `X-Player-Id` header.
 
-In VS Code: press `Ctrl+Shift+B` to run the dev task, or use the "Debug server + browser" launch configuration (F5) to debug both sides.
+## Tech stack
 
-Tip: open the game with `http://localhost:5173/?unlock=1` to play every level and use every character and weapon without unlocking them.
-
-## Scripts (run in the project root)
-
-| Command | What it does |
+| Layer | Tools |
 |---|---|
-| `npm run dev` | Client and server with hot reload |
-| `npm run build` | Builds the React app into `client/dist` |
-| `npm start` | Runs Express only. If `client/dist` exists it serves the game too (production mode) |
-| `npm test` | Server API tests (Node's built-in test runner) |
-| `npm run docker:up` | `docker compose up --build` |
+| Frontend | React 19, React Router, Vite, Canvas 2D, Web Audio API, self-hosted fonts (Fontsource) |
+| Backend | Node.js 22, Express 5, better-sqlite3, Helmet, express-rate-limit |
+| Testing | Node's built-in test runner (API tests on an in-memory database) |
+| DevOps | Docker (multi-stage), Docker Compose, Railway (volume + health check), npm workspaces |
 
-## Run with Docker (plays the same everywhere)
+## Getting started
+
+**Requirements:** Node.js 22 or newer.
+
+```bash
+git clone https://github.com/Krishna-para/dead-keys.git
+cd dead-keys
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173**. Vite serves the React app and forwards `/api` to Express on port 4000. Both reload when you save.
+
+> Tip: add `?unlock=1` to the address to try every level, character and weapon without unlocking them.
+
+### Run with Docker
 
 ```bash
 docker compose up --build
 ```
 
-Open **http://localhost:4000**. One container runs Express, which serves the built React app and the API. Your SQLite database lives in a Docker volume (`dead-keys-data`), so progress survives restarts.
+Open **http://localhost:4000**. The database is kept in the `dead-keys-data` volume.
 
-Without compose:
+### Scripts
 
-```bash
-docker build -t dead-keys .
-docker run -p 4000:4000 -v dead-keys-data:/app/data dead-keys
-```
+| Command | What it does |
+|---|---|
+| `npm run dev` | Client and server with hot reload |
+| `npm run build` | Builds the React app into `client/dist` |
+| `npm start` | Runs Express only (serves `client/dist` if it exists) |
+| `npm test` | Server API tests |
+| `npm run docker:up` | `docker compose up --build` |
+
+## Deployment (Railway)
+
+1. **New Project → Deploy from GitHub repo**, then pick this repository.
+2. Keep **one** service with an empty Root Directory, and set **Builder** to **Dockerfile**. Remove any start command or watch paths Railway suggests.
+3. Attach a **volume** at `/app/data`, where the SQLite database lives.
+4. Add the variable `RAILWAY_RUN_UID=0`, so the container can write to the volume.
+5. Set the healthcheck path to `/api/health`.
+6. **Settings → Networking → Generate Domain**.
+
+Every push to `main` redeploys automatically. Railway sets `PORT`, and the server uses it.
 
 ## Project structure
 
 ```
 dead-keys/
-├─ package.json            root scripts + npm workspaces
-├─ Dockerfile              multi-stage: build React, run Express
-├─ docker-compose.yml
-├─ .npmrc                  skips install scripts (see "Troubleshooting")
-├─ .vscode/                tasks, debug configs, recommended extensions
-│
-├─ client/                 React app (Vite)
-│  ├─ public/sounds/       optional sound files + manifest.json
+├─ Dockerfile, docker-compose.yml, package.json (npm workspaces)
+├─ client/                    React app (Vite)
+│  ├─ public/sounds/          optional recordings + manifest.json
 │  └─ src/
-│     ├─ main.jsx, App.jsx           entry, fonts, routes
-│     ├─ pages/                      Menu, Setup, Game, Debrief, Loadout, Stats, Leaderboard, Settings, HowToPlay
-│     ├─ components/                 Stage (scales the 1440x720 layout), SceneBackdrop, HUD, WpmChart, KeyHeatmap, LevelPath...
-│     ├─ context/ hooks/ services/   settings, progress (server + offline fallback), API calls
-│     ├─ data/                       levels, options, characters, weapons
-│     ├─ styles/                     theme.css (both environments), ui.css, hud.css
-│     └─ game/                       the game engine: plain JavaScript, no React
-│        ├─ engine.js                game loop, shooting, kills, timed sessions, results
-│        ├─ spawner.js               target-WPM pacing, zombie types, brutes
-│        ├─ input.js                 keyboard: target lock, typos, jam
-│        ├─ audio.js                 synthesised sound + optional files + ambience
-│        ├─ keyStats.js              WPM, accuracy, consistency, weak keys
-│        ├─ content/                 word, sentence, quote and code lists + weak-key picker
-│        ├─ themes/                  tactical.js, horror.js (backgrounds, colours)
-│        └─ render/                  figures (silhouettes), fx (shots, casings, sparks), labels
-│
-└─ server/                 Express + SQLite
-   ├─ src/
-   │  ├─ index.js, app.js            start-up and Express setup
-   │  ├─ config/                     env.js, db.js (creates and upgrades the schema)
-   │  ├─ routes/ controllers/ models/ middleware/
-   │  └─ utils/                      validators.js, levels.js (clear rule)
-   └─ test/api.test.js               API tests (in-memory database)
+│     ├─ pages/               Menu, Setup, Game, Debrief, Loadout, Stats, Leaderboard, Settings, HowToPlay
+│     ├─ components/          Stage (scales a 1440×720 layout), HUD, WpmChart, KeyHeatmap, LevelPath…
+│     ├─ context/ hooks/      settings, progress (server + offline fallback), useGameLoop
+│     ├─ data/                levels, options, characters, weapons
+│     ├─ styles/              theme.css (both environments), ui.css, hud.css
+│     └─ game/                engine (no React)
+│        ├─ engine.js         loop, shooting, kills, sessions, results
+│        ├─ spawner.js        target-WPM pacing, zombie types, hordes
+│        ├─ input.js          target lock, typos, weapon jam
+│        ├─ audio.js          synthesised sound + optional files
+│        ├─ keyStats.js       WPM, accuracy, consistency, weak keys
+│        ├─ content/          words, sentences, quotes, code + weighted picker
+│        ├─ themes/           tactical.js, horror.js
+│        └─ render/           silhouettes, effects, word labels
+└─ server/                    Express + SQLite
+   ├─ src/                    routes, controllers, models, middleware, config, utils
+   └─ test/api.test.js
 ```
-
-The game engine (`client/src/game`) knows nothing about React. React shows the menus and HUD and starts or stops the engine through `useGameLoop`.
 
 ## API
 
-Every request except `/api/health` and `/api/leaderboard` needs an `X-Player-Id` header. The browser creates a random id once and stores it in `localStorage` (there are no accounts yet).
+All routes except `/api/health` and `/api/leaderboard` need an `X-Player-Id` header.
 
-| Endpoint | Purpose |
+| Method & path | Purpose |
 |---|---|
-| `GET /api/health` | health check (used by Docker) |
-| `GET /api/progress` | totals (incl. highest level cleared), per-key stats, last 30 runs |
-| `POST /api/runs` | save a finished run, merge its per-key stats, and decide if it cleared its level |
-| `GET /api/runs?limit=` | recent runs |
-| `PUT /api/player` | set your leaderboard name `{ "name": "..." }` |
-| `DELETE /api/progress` | delete your runs and key stats |
-| `GET /api/leaderboard?mode=words` | best run per player for a mode |
-
-If the server is not reachable, the game still works: runs are saved in `localStorage` and the menu shows a small notice.
-
-The game used to be called Typing Ninja: an old `server/data/typing-ninja.db` is renamed to `dead-keys.db` automatically, so progress is kept.
-
-Database tables (see `server/src/config/db.js`): `players`, `runs`, `key_stats`. A database from the first version is upgraded automatically the first time the new server starts (old runs are kept). The file is `server/data/dead-keys.db` (or `/app/data/...` in Docker). Open it in VS Code with the SQLite extension.
+| `GET /api/health` | Health check |
+| `GET /api/progress` | Totals, highest level cleared, per-key stats, last 30 runs |
+| `POST /api/runs` | Save a run, merge its key stats, and return whether it cleared its level |
+| `GET /api/runs?limit=` | Recent runs |
+| `PUT /api/player` | Set your leaderboard name |
+| `DELETE /api/progress` | Delete your runs and stats |
+| `GET /api/leaderboard?mode=words` | Best run per player for a content type |
 
 ## Configuration
 
-Copy `.env.example` to `.env`:
+Everything has a default, so no `.env` is needed. To change something, copy `.env.example` to `.env`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT` | `4000` | Express port |
-| `DB_PATH` | `server/data/dead-keys.db` | SQLite file |
+| `PORT` | `4000` | Express port (Railway sets this automatically) |
+| `DB_PATH` | `server/data/dead-keys.db` | SQLite file (`/app/data/dead-keys.db` in Docker) |
 
-## Ideas for next steps
+## Testing
 
-- Accounts (replace `server/src/middleware/player.js`) so progress follows you across devices.
-- More characters in `client/src/data/characters.js` (their effects live in `kill()` in `engine.js`).
-- More sentences or quotes in `client/src/game/content/lists.js`. A new content type also needs an entry in `client/src/data/options.js` and in the server's `MODES` in `server/src/utils/validators.js`.
-- A third environment: copy `client/src/game/themes/tactical.js`, add it to `themes/index.js`, `data/options.js` and `styles/theme.css`.
-- Rhythm mode, a "blind mode" that hides what you type, or a daily challenge using the same seed for everyone.
+```bash
+npm test
+```
 
-## Notes and limitations
+The tests run against an in-memory SQLite database. They cover:
+- validation
+- the level-clear rule
+- merging key stats
+- the leaderboard
+- renaming a player
+- resetting data
+- upgrading a database from the first version
 
-- The leaderboard trusts the browser, so scores can be faked. That is fine for friends and family; for a public game, the server would need to verify runs.
-- The game needs a physical keyboard.
+## Known limitations
 
-## Troubleshooting
+- The leaderboard trusts the browser, so scores could be faked. That's fine for a portfolio game; a public competitive version would need server-side run verification.
+- A physical keyboard is required.
 
-- **`npm install` complains about the Node version:** this project needs Node 22+ (`better-sqlite3` and Vite require it).
-- **Port already in use:** change `PORT` in `.env` (and the proxy target in `client/vite.config.js`), or stop the other program.
-- **Why `.npmrc` has `ignore-scripts=true`:** `better-sqlite3` ships prebuilt binaries, but `npm ci` would still try to compile it from source (needing Python and a C++ compiler). Skipping install scripts avoids that. If you add a dependency that really needs an install script, remove that line.
-- **Sound does not play:** browsers allow audio only after a click or key press. Start the game with the Play button.
+## Roadmap
+
+- Accounts, so progress follows you across devices
+- A daily challenge with the same words for everyone
+- Rhythm mode and a "blind" mode that hides what you type
+- More environments and recorded sound packs
+
+---
+
+<div align="center">
+
+Built by **[Krishna Para](https://github.com/Krishna-para)**: React · Node.js · Express · SQLite · Docker
+
+</div>
