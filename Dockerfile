@@ -5,6 +5,7 @@ COPY package.json package-lock.json .npmrc ./
 COPY client/package.json client/
 COPY server/package.json server/
 RUN npm ci -w client
+COPY shared shared
 COPY client client
 RUN npm run build -w client
 
@@ -19,6 +20,7 @@ COPY package.json package-lock.json .npmrc ./
 COPY client/package.json client/
 COPY server/package.json server/
 RUN npm ci -w server --omit=dev
+COPY shared shared
 COPY server/src server/src
 COPY --from=client-build /app/client/dist client/dist
 RUN mkdir -p /app/data && chown -R node:node /app/data

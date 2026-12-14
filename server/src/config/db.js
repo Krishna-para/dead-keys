@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { convertOldLevel } from '../utils/levels.js';
+
+// PRAGMA user_version of a database that uses the 28-level path.
+// Older databases (version 0) used 10 levels; their runs are converted once when the server starts.
+export const LEVELS_VERSION = 1;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS players (
@@ -60,6 +65,20 @@ function migrate(db) {
   })();
 }
 
+// The 10-level path became 28 levels (+3 WPM each, Code at 70%). Each saved run's level is mapped to the
+// highest new level whose target the old level's target already beat, in the same mode. So a cleared old
+// level stays cleared, nobody loses progress, and nobody gets a level they did not type for.
+function convertLevels(db) {
+  if (db.pragma('user_version', { simple: true }) >= LEVELS_VERSION) return;
+  const rows = db.prepare('SELECT id, mode, level FROM runs').all();
+  const update = db.prepare('UPDATE runs SET level = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const r of rows) update.run(convertOldLevel(r.level, r.mode), r.id);
+    db.pragma(`user_version = ${LEVELS_VERSION}`);
+  })();
+  if (rows.length) console.log(`Converted ${rows.length} saved runs to the 28-level path`);
+}
+
 // The game used to be called Typing Ninja. If only the old database file exists, rename it so progress is kept.
 function adoptOldDatabase(file) {
   const old = path.join(path.dirname(file), 'typing-ninja.db');
@@ -81,5 +100,6 @@ export function openDb(file) {
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   migrate(db);
+  convertLevels(db);
   return db;
 }

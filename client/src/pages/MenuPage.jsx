@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { getLevel } from '../data/levels.js';
+import { MAX_LEVEL, getLevel } from '../data/levels.js';
+import { CONTENTS } from '../data/options.js';
 import { useProgress } from '../hooks/useProgress.js';
 import { showKey, weakestKeys } from '../game/keyStats.js';
 
@@ -15,11 +16,13 @@ const ITEMS = [
 ];
 
 export default function MenuPage() {
-  const { progress, unlocked, online } = useProgress();
+  const { progress, unlocked, cleared, mode, online } = useProgress(); // the mode picked in Setup
   const nav = useRef(null);
   const t = progress.totals;
-  const current = getLevel(unlocked);
-  const next = unlocked > t.levelCleared ? current : null;
+  const current = getLevel(unlocked, mode);
+  const next = unlocked > cleared ? current : null;
+  const best = t.bestWpmByMode?.[mode] || 0;
+  const modeLabel = CONTENTS.find((c) => c.value === mode)?.label || mode;
   const weak = weakestKeys(progress.keys, 3);
 
   // arrow keys move through the menu, Enter opens the item
@@ -50,7 +53,7 @@ export default function MenuPage() {
         <div className="top-stats">
           <span>BEST <b>{Math.round(t.bestWpm)} WPM</b></span>
           <span>ACC <b>{t.bestAccuracy ? `${Math.round(t.bestAccuracy)}%` : '—'}</b></span>
-          <span>CLEARED <b>{t.levelCleared} / 10</b></span>
+          <span>{modeLabel.toUpperCase()} <b>{cleared} / {MAX_LEVEL}</b></span>
           <span className={online ? 'accent' : 'offline-note'}>● {online ? 'SERVER ONLINE' : 'OFFLINE · SAVED LOCALLY'}</span>
         </div>
       </div>
@@ -63,25 +66,25 @@ export default function MenuPage() {
             <Link key={it.label} to={it.to} className="menu-item">
               <span className="tick" />
               {it.label}
-              {i === 0 && <span className="sub">LEVEL {unlocked} · {current.wpm} WPM</span>}
+              {i === 0 && <span className="sub">{modeLabel.toUpperCase()} · LEVEL {unlocked} · {current.wpm} WPM</span>}
             </Link>
           ))}
         </nav>
       </div>
 
       <div className="operator">
-        <div className="row"><span style={{ letterSpacing: '0.18em' }}>{current.name.toUpperCase()}</span><span>LVL {unlocked} / 10</span></div>
+        <div className="row"><span style={{ letterSpacing: '0.18em' }}>{current.name.toUpperCase()}</span><span>{modeLabel.toUpperCase()} · LVL {unlocked} / {MAX_LEVEL}</span></div>
         <div className="name">{(progress.player?.name || 'Ninja').toUpperCase()}</div>
         {next ? (
           <>
             <div className="row" style={{ marginTop: 16 }}>
               <span>NEXT: CLEAR {current.wpm} WPM @ 95%</span>
-              <span style={{ color: 'var(--text)' }}>{Math.round(t.bestWpm)} / {current.wpm}</span>
+              <span style={{ color: 'var(--text)' }}>{Math.round(best)} / {current.wpm}</span>
             </div>
-            <div className="bar" style={{ marginTop: 8 }}><span style={{ width: `${Math.min(100, (t.bestWpm / current.wpm) * 100)}%` }} /></div>
+            <div className="bar" style={{ marginTop: 8 }}><span style={{ width: `${Math.min(100, (best / current.wpm) * 100)}%` }} /></div>
           </>
         ) : (
-          <div className="row" style={{ marginTop: 16 }}><span className="ok">ALL LEVELS CLEARED</span></div>
+          <div className="row" style={{ marginTop: 16 }}><span className="ok">ALL {MAX_LEVEL} {modeLabel.toUpperCase()} LEVELS CLEARED</span></div>
         )}
         <div style={{ marginTop: 14, fontSize: 13 }} className="muted">
           {weak.length ? (

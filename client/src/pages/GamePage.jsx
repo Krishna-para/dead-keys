@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Banner from '../components/Banner.jsx';
 import HUD from '../components/HUD.jsx';
 import DebriefPage from './DebriefPage.jsx';
-import { getLevel } from '../data/levels.js';
+import { MAX_LEVEL, getLevel } from '../data/levels.js';
 import { getWeapon } from '../data/weapons.js';
 import { gearColor } from '../data/characters.js';
 import { getSpeed } from '../data/options.js';
@@ -14,14 +14,15 @@ import { useSettings } from '../hooks/useSettings.js';
 export default function GamePage() {
   const navigate = useNavigate();
   const { settings, update } = useSettings();
-  const { progress, unlocked, submitRun } = useProgress();
+  const mode = settings.content;
+  const { progress, unlocked, submitRun } = useProgress(mode);
   const canvasRef = useRef(null);
   const [runId, setRunId] = useState(0);
   const [result, setResult] = useState(null);
   const [save, setSave] = useState({ saving: false, cleared: false });
 
-  const level = Math.min(settings.level, unlocked);
-  const L = getLevel(level);
+  const level = Math.min(settings.levels?.[mode] || unlocked, unlocked);
+  const L = getLevel(level, mode);
 
   // the engine reads a snapshot of these when a run starts
   const latest = useRef({});
@@ -29,7 +30,7 @@ export default function GamePage() {
 
   const getConfig = useCallback(() => {
     const { settings: s, progress: p, level: lv } = latest.current;
-    const info = getLevel(lv);
+    const info = getLevel(lv, s.content);
     return {
       content: s.content, options: s.options, session: s.session,
       speed: s.speed, speedMult: getSpeed(s.speed).mult, ramp: s.ramp,
@@ -58,7 +59,7 @@ export default function GamePage() {
     setRunId((n) => n + 1);
   };
   const nextLevel = () => {
-    update({ level: Math.min(10, level + 1) });
+    update({ levels: { ...settings.levels, [mode]: Math.min(MAX_LEVEL, level + 1) } });
     setResult(null);
     setRunId((n) => n + 1);
   };

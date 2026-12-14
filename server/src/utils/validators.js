@@ -1,7 +1,7 @@
 import { HttpError } from './httpError.js';
-import { MAX_LEVEL } from './levels.js';
+import { MAX_LEVEL, MODES } from './levels.js';
 
-export const MODES = ['words', 'sentences', 'quotes', 'code'];
+export { MODES };
 export const SESSIONS = ['30', '60', '120', 'endless'];
 
 const PLAYER_ID = /^[A-Za-z0-9_-]{16,64}$/;

@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
   session: '60',
   speed: 'level', // see SPEEDS in data/options.js
   ramp: false, // zombies speed up every 20 seconds
-  level: 1,
+  levels: {}, // the level picked in each mode; a mode not in here opens at your current level
   environment: 'tactical',
   character: 'shadow',
   color: 'auto',
@@ -21,7 +21,13 @@ export const DEFAULT_SETTINGS = {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
-    return { ...DEFAULT_SETTINGS, ...saved, options: { ...DEFAULT_SETTINGS.options, ...saved.options } };
+    const { level: _oldLevel, ...rest } = saved; // the old single level belonged to the 10-level path
+    return {
+      ...DEFAULT_SETTINGS,
+      ...rest,
+      options: { ...DEFAULT_SETTINGS.options, ...saved.options },
+      levels: { ...DEFAULT_SETTINGS.levels, ...saved.levels },
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

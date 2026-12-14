@@ -20,7 +20,7 @@ function tip(r) {
 }
 
 export default function DebriefPage({ result: r, saving, cleared, onAgain, onNext, onSetup, onMenu }) {
-  const L = getLevel(r.level);
+  const L = getLevel(r.level, r.mode);
   const failed = reasons(r);
 
   useEffect(() => {
@@ -60,8 +60,8 @@ export default function DebriefPage({ result: r, saving, cleared, onAgain, onNex
             Target was {r.targetWpm} WPM at {CLEAR_ACCURACY}% accuracy. You hit {Math.round(r.wpm)} at {Math.round(r.accuracy)}%.
           </div>
           <div style={{ marginTop: 14, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            {cleared && r.level < MAX_LEVEL && <span className="pill">UNLOCKED · LVL {r.level + 1} {getLevel(r.level + 1).name.toUpperCase()}</span>}
-            {cleared && r.level === MAX_LEVEL && <span className="pill">GRANDMASTER · TOP LEVEL CLEARED</span>}
+            {cleared && r.level < MAX_LEVEL && <span className="pill">UNLOCKED · LVL {r.level + 1} {getLevel(r.level + 1, r.mode).name.toUpperCase()}</span>}
+            {cleared && r.level === MAX_LEVEL && <span className="pill">GRANDMASTER IV · TOP LEVEL CLEARED</span>}
             {!saving && !cleared && failed.map((f) => <span key={f} className="mono bad" style={{ fontSize: 12 }}>✕ {f}</span>)}
           </div>
         </div>

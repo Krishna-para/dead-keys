@@ -2,23 +2,27 @@ import PageHead from '../components/PageHead.jsx';
 import WpmChart from '../components/WpmChart.jsx';
 import KeyHeatmap from '../components/KeyHeatmap.jsx';
 import LevelPath from '../components/LevelPath.jsx';
-import { getLevel } from '../data/levels.js';
+import { useState } from 'react';
+import { MAX_LEVEL, getLevel } from '../data/levels.js';
+import { CONTENTS } from '../data/options.js';
 import { showKey, weakestKeys } from '../game/keyStats.js';
 import { useProgress } from '../hooks/useProgress.js';
 import { useSettings } from '../hooks/useSettings.js';
 
 export default function StatsPage() {
-  const { progress, unlocked, resetProgress } = useProgress();
-  const { update } = useSettings();
+  const { settings, update } = useSettings();
+  const [pathMode, setPathMode] = useState(settings.content);
+  const { progress, unlocked, cleared, resetProgress } = useProgress(pathMode);
   const t = progress.totals;
   const weak = weakestKeys(progress.keys, 4);
   const hist = progress.history;
-  const target = getLevel(unlocked).wpm;
+  const target = getLevel(unlocked, pathMode).wpm;
+  const short = { words: 'W', sentences: 'S', quotes: 'Q', code: 'C' };
   const tiles = [
     ['Runs', t.runs],
     ['Best WPM', Math.round(t.bestWpm)],
     ['Best accuracy', t.bestAccuracy ? `${Math.round(t.bestAccuracy)}%` : '—'],
-    ['Levels cleared', `${t.levelCleared} / 10`],
+    ['Levels · W S Q C', CONTENTS.map((c) => `${short[c.value]}${t.levels?.[c.value] || 0}`).join(' ')],
     ['Total kills', t.kills.toLocaleString()],
     ['Time typing', `${Math.round((t.seconds || 0) / 60)} min`],
   ];
@@ -64,8 +68,19 @@ export default function StatsPage() {
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div className="label" style={{ marginBottom: 10 }}>Level path</div>
-          <LevelPath selected={0} unlocked={unlocked} cleared={t.levelCleared} bestWpm={t.bestWpm} onSelect={(n) => update({ level: n })} compact />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <div className="label">Level path · {cleared} / {MAX_LEVEL}</div>
+            <div className="chips">
+              {CONTENTS.map((c) => (
+                <button key={c.value} type="button" className={`chip ${pathMode === c.value ? 'on' : ''}`} style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => setPathMode(c.value)} aria-pressed={pathMode === c.value}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <LevelPath mode={pathMode} selected={0} unlocked={unlocked} cleared={cleared} bestWpm={t.bestWpmByMode?.[pathMode] || 0}
+            onSelect={(n) => update({ content: pathMode, levels: { ...settings.levels, [pathMode]: n } })} compact />
           <div style={{ marginTop: 'auto', paddingTop: 12, textAlign: 'right' }}>
             <button type="button" className="btn danger" onClick={reset}>Reset data</button>
           </div>

@@ -53,7 +53,9 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - Real weapon feel: muzzle flash, tracer rounds, ejected shell casings, impact sparks, recoil and screen shake.
 
 **Training**
-- **10-level path** from 20 WPM (Recruit) to 100 WPM (Grandmaster).
+- **28-level path** per mode, 3 WPM apart: 20 WPM (Recruit I) to 101 WPM (Grandmaster IV). Code targets are 70% of that (14 to 71 WPM).
+- Each mode (Words, Sentences, Quotes, Code) has its **own progress**; characters and weapons unlock with your best level in any mode.
+- Over 1,500 words, 145 sentences, 68 quotes and 190 code snippets, dealt like a shuffled deck so nothing repeats until the pool runs out.
 - Content: **Words, Sentences, Quotes or Code**, with toggles for punctuation, numbers and capitals.
 - Sessions of 30, 60 or 120 seconds, or Endless.
 - Zombie speed: By level, Normal, Fast or Insane, plus an optional speed-up every 20 seconds.
@@ -75,20 +77,26 @@ A run clears its level when **all three** are true:
 2. **Accuracy:** 95% or higher.
 3. **Finished:** a timed session survived to the end, or 60+ seconds of Endless.
 
-| Level | Name | Target | Unlocks when cleared |
-|---:|---|---:|---|
-| 1 | Recruit | 20 WPM | Shuriken |
-| 2 | Cadet | 25 WPM | Fire character |
-| 3 | Scout | 30 WPM | Kunai |
-| 4 | Operative | 35 WPM | Ice character |
-| 5 | Striker | 40 WPM | |
-| 6 | Specialist | 50 WPM | Thunder character |
-| 7 | Shadow | 60 WPM | |
-| 8 | Phantom | 70 WPM | |
-| 9 | Ronin | 85 WPM | |
-| 10 | Grandmaster | 100 WPM | |
+Target WPM = **20 + 3 × (level − 1)**. Code targets are 70% of that, because symbols are slower for everyone.
+The 28 levels are grouped into 7 ranks of 4: Recruit, Cadet, Scout, Operative, Shadow, Phantom, Grandmaster (I to IV).
 
-The server decides whether a run cleared its level, using the same rule as the client (`server/src/utils/levels.js`).
+| Level | Name | Words / Sentences / Quotes | Code | Unlocks when reached |
+|---:|---|---:|---:|---|
+| 1 | Recruit I | 20 WPM | 14 WPM | Shadow, SMG |
+| 4 | Recruit IV | 29 WPM | 20 WPM | Shuriken |
+| 6 | Cadet II | 35 WPM | 25 WPM | Fire character |
+| 9 | Scout I | 44 WPM | 31 WPM | Kunai |
+| 12 | Scout IV | 53 WPM | 37 WPM | Ice character |
+| 14 | Operative II | 59 WPM | 41 WPM | |
+| 18 | Shadow II | 71 WPM | 50 WPM | Thunder character |
+| 21 | Phantom I | 80 WPM | 56 WPM | |
+| 28 | Grandmaster IV | 101 WPM | 71 WPM | |
+
+Every mode has its own progress through the levels. Characters and weapons unlock with the highest level unlocked in any mode.
+
+The server decides whether a run cleared its level, using the same rule as the client. Both import it from `shared/levels.js`.
+
+A database saved by the old 10-level version is converted once when the new server starts: each run's level becomes the highest new level whose target the old level's target already beat, in the same mode (for example old level 5, 40 WPM, becomes Words level 7, 38 WPM).
 
 ### Pacing
 - The gap between zombies equals the time a player typing at the target WPM needs for the previous text. Players at the target keep up exactly, and slower players get overrun.
@@ -180,6 +188,7 @@ Every push to `main` redeploys automatically. Railway sets `PORT`, and the serve
 ```
 dead-keys/
 ├─ Dockerfile, docker-compose.yml, package.json (npm workspaces)
+├─ shared/levels.js          the 28-level path, used by both client and server
 ├─ client/                    React app (Vite)
 │  ├─ public/sounds/          optional recordings + manifest.json
 │  └─ src/
@@ -194,7 +203,7 @@ dead-keys/
 │        ├─ input.js          target lock, typos, weapon jam
 │        ├─ audio.js          synthesised sound + optional files
 │        ├─ keyStats.js       WPM, accuracy, consistency, weak keys
-│        ├─ content/          words, sentences, quotes, code + weighted picker
+│        ├─ content/          words, sentences, quotes, code + shuffle-bag picker
 │        ├─ themes/           tactical.js, horror.js
 │        └─ render/           silhouettes, effects, word labels
 └─ server/                    Express + SQLite
@@ -209,7 +218,7 @@ All routes except `/api/health` and `/api/leaderboard` need an `X-Player-Id` hea
 | Method & path | Purpose |
 |---|---|
 | `GET /api/health` | Health check |
-| `GET /api/progress` | Totals, highest level cleared, per-key stats, last 30 runs |
+| `GET /api/progress` | Totals, highest level cleared per mode (`totals.levels`), per-key stats, last 30 runs |
 | `POST /api/runs` | Save a run, merge its key stats, and return whether it cleared its level |
 | `GET /api/runs?limit=` | Recent runs |
 | `PUT /api/player` | Set your leaderboard name |

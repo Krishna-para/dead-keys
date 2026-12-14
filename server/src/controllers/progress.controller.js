@@ -1,10 +1,24 @@
 import { validateName } from '../utils/validators.js';
+import { MODES, emptyLevels } from '../utils/levels.js';
+
+/** Highest cleared level and best WPM for each mode, with every mode present. */
+function perMode(models, playerId) {
+  const levels = emptyLevels();
+  const best = emptyLevels();
+  for (const r of models.runs.byMode(playerId)) {
+    if (!MODES.includes(r.mode)) continue;
+    levels[r.mode] = r.level;
+    best[r.mode] = r.wpm;
+  }
+  return { levels, bestWpmByMode: best };
+}
 
 /** Everything the client needs to know about one player. */
 export function buildProgress(models, player) {
   return {
     player: { id: player.id, name: player.name },
-    totals: models.runs.totals(player.id),
+    // levels: highest level cleared in each mode. levelCleared: the best of those (it unlocks characters and weapons).
+    totals: { ...models.runs.totals(player.id), ...perMode(models, player.id) },
     keys: models.keyStats.getAll(player.id),
     history: models.runs.recent(player.id, 30).reverse(), // oldest first, for charts
   };

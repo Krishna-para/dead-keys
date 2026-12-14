@@ -4,7 +4,8 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openDb } from '../src/config/db.js';
+import { LEVELS_VERSION, openDb } from '../src/config/db.js';
+import { convertOldLevel, isCleared, levelName, targetWpm } from '../src/utils/levels.js';
 import { createApp } from '../src/app.js';
 
 let server;
@@ -57,10 +58,23 @@ test('progress requires a valid player id', async () => {
   assert.equal((await call('/progress', { player: 'short' })).status, 400);
 });
 
+test('the level path: 28 levels, +3 WPM each, Code at 70%', () => {
+  assert.deepEqual([1, 2, 5, 6, 7, 28].map((n) => targetWpm(n, 'words')), [20, 23, 32, 35, 38, 101]);
+  assert.equal(targetWpm(28, 'sentences'), 101);
+  assert.equal(targetWpm(28, 'quotes'), 101);
+  assert.deepEqual([1, 2, 28].map((n) => targetWpm(n, 'code')), [14, 16, 71]);
+  assert.equal(levelName(1), 'Recruit I');
+  assert.equal(levelName(28), 'Grandmaster IV');
+  const run = { mode: 'code', session: '60', completed: true, level: 1, accuracy: 96, wpm: 15 };
+  assert.equal(isCleared(run), true); // 15 WPM clears code level 1 (target 14)
+  assert.equal(isCleared({ ...run, mode: 'words' }), false); // but not words level 1 (target 20)
+});
+
 test('new player starts empty at level 0 cleared', async () => {
   const p = await (await call('/progress')).json();
   assert.equal(p.totals.runs, 0);
   assert.equal(p.totals.levelCleared, 0);
+  assert.deepEqual(p.totals.levels, { words: 0, sentences: 0, quotes: 0, code: 0 });
   assert.deepEqual(p.keys, {});
   assert.deepEqual(p.history, []);
   assert.match(p.player.name, /^Ninja-/);
@@ -79,7 +93,7 @@ test('a fast, accurate, finished run clears its level', async () => {
 
 test('runs that miss the target, the accuracy or the time do not clear', async () => {
   const cases = [
-    goodRun({ level: 2, wpm: 24 }), // target 25
+    goodRun({ level: 2, wpm: 22 }), // target 23
     goodRun({ level: 2, wpm: 40, accuracy: 94 }), // accuracy below 95
     goodRun({ level: 2, wpm: 40, completed: false }), // quit early
     goodRun({ level: 2, wpm: 40, session: 'endless', completed: false, duration: 45 }), // endless under 60s
@@ -88,17 +102,26 @@ test('runs that miss the target, the accuracy or the time do not clear', async (
     const p = await (await call('/runs', { method: 'POST', body })).json();
     assert.equal(p.cleared, false, JSON.stringify(body).slice(0, 90));
   }
-  const ok = await (await call('/runs', { method: 'POST', body: goodRun({ level: 2, wpm: 26, session: 'endless', completed: false, duration: 75 }) })).json();
+  const ok = await (await call('/runs', { method: 'POST', body: goodRun({ level: 2, wpm: 23.5, session: 'endless', completed: false, duration: 75 }) })).json();
   assert.equal(ok.cleared, true);
   assert.equal(ok.totals.levelCleared, 2);
   assert.equal(ok.keys.e.a, 240); // merged across all runs
+});
+
+test('every mode has its own level progress', async () => {
+  const PL = 'mode-player-cccccccccccc';
+  await call('/runs', { method: 'POST', player: PL, body: goodRun({ mode: 'words', level: 1, wpm: 21 }) });
+  await call('/runs', { method: 'POST', player: PL, body: goodRun({ mode: 'words', level: 2, wpm: 24 }) });
+  const p = await (await call('/runs', { method: 'POST', player: PL, body: goodRun({ mode: 'code', level: 1, wpm: 15 }) })).json();
+  assert.deepEqual(p.totals.levels, { words: 2, sentences: 0, quotes: 0, code: 1 });
+  assert.equal(p.totals.levelCleared, 2); // best of any mode, used for character and weapon unlocks
 });
 
 test('invalid runs are rejected', async () => {
   const bad = [
     goodRun({ mode: 'nope' }),
     goodRun({ session: '45' }),
-    goodRun({ level: 11 }),
+    goodRun({ level: 29 }),
     goodRun({ level: 0 }),
     goodRun({ completed: 'yes' }),
     goodRun({ wpm: 9999 }),
@@ -171,5 +194,39 @@ test('a database from version 1 is upgraded automatically', () => {
   db.prepare(`INSERT INTO runs (player_id, mode, session, level, cleared, score, wpm, accuracy, max_combo, kills, duration, correct, wrong, created_at)
               VALUES (?, 'words', '60', 2, 1, 900, 40, 97, 20, 10, 60, 300, 4, 2)`).run(PLAYER);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM runs').get().n, 2);
+  db.close();
+});
+
+test('old 10-level progress converts to the 28-level path once, by WPM', () => {
+  // old targets: 20 25 30 35 40 50 60 70 85 100
+  assert.equal(convertOldLevel(1, 'words'), 1); // 20 -> level 1 (20)
+  assert.equal(convertOldLevel(5, 'words'), 7); // 40 -> level 7 (38)
+  assert.equal(convertOldLevel(10, 'words'), 27); // 100 -> level 27 (98)
+  assert.equal(convertOldLevel(5, 'code'), 13); // 40 -> code level 13 (39)
+
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tn-')), 'levels.db');
+  let db = openDb(file);
+  db.pragma('user_version = 0'); // pretend this database was saved by the old server
+  db.prepare(`INSERT INTO players VALUES (?, 'Old', 1)`).run(PLAYER);
+  const add = db.prepare(`INSERT INTO runs (player_id, mode, session, level, cleared, score, wpm, accuracy, max_combo, kills, duration, correct, wrong, created_at)
+                          VALUES (?, ?, '60', ?, ?, 100, 41, 97, 5, 5, 60, 200, 2, 1)`);
+  add.run(PLAYER, 'words', 5, 1);
+  add.run(PLAYER, 'code', 5, 1);
+  add.run(PLAYER, 'sentences', 6, 0);
+  db.close();
+
+  db = openDb(file);
+  const rows = db.prepare('SELECT mode, level, cleared FROM runs ORDER BY id').all().map((r) => ({ ...r }));
+  assert.deepEqual(rows, [
+    { mode: 'words', level: 7, cleared: 1 },
+    { mode: 'code', level: 13, cleared: 1 },
+    { mode: 'sentences', level: 11, cleared: 0 },
+  ]);
+  assert.equal(db.pragma('user_version', { simple: true }), LEVELS_VERSION);
+  db.close();
+
+  // opening it again does not convert a second time
+  db = openDb(file);
+  assert.equal(db.prepare(`SELECT level FROM runs WHERE mode = 'words'`).get().level, 7);
   db.close();
 });
