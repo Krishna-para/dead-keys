@@ -12,11 +12,11 @@ const lockMsg = (name, level) => `${name} unlocks at level ${level} (${getLevel(
 
 export default function LoadoutPage() {
   const { settings, update } = useSettings();
-  const { unlocked } = useProgress();
+  const { gearLevel: unlocked } = useProgress(); // gear unlocks with your best level in any mode
 
   return (
     <div className="page">
-      <PageHead title="Loadout" right={`LEVEL ${unlocked} UNLOCKED`} />
+      <PageHead title="Loadout" right={`LEVEL ${unlocked} UNLOCKED · ANY MODE`} />
       <div className="loadout">
         <div className="preview">
           <SceneBackdrop variant="preview" width={420} height={560} />

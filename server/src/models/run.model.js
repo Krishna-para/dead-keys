@@ -19,6 +19,13 @@ export function runModel(db) {
            COALESCE(MAX(CASE WHEN cleared = 1 THEN level END), 0)      AS levelCleared
     FROM runs WHERE player_id = ?`);
 
+  // Per mode: highest cleared level (every mode has its own level path) and best WPM.
+  const byMode = db.prepare(`
+    SELECT mode,
+           COALESCE(MAX(CASE WHEN cleared = 1 THEN level END), 0) AS level,
+           MAX(wpm)                                              AS wpm
+    FROM runs WHERE player_id = ? GROUP BY mode`);
+
   // Best run per player (SQLite returns the row that holds MAX(score)).
   const board = db.prepare(`
     SELECT p.id AS playerId, p.name, MAX(r.score) AS score, r.level, r.wpm, r.accuracy
@@ -34,6 +41,7 @@ export function runModel(db) {
     insert: (run) => insert.run({ ...run, cleared: run.cleared ? 1 : 0, createdAt: Date.now() }),
     recent: (playerId, limit = 30) => recent.all(playerId, limit).map((r) => ({ ...r, cleared: !!r.cleared })),
     totals: (playerId) => totals.get(playerId),
+    byMode: (playerId) => byMode.all(playerId),
     leaderboard: (mode, limit = 20) => board.all(mode, limit),
     removeAll: (playerId) => removeAll.run(playerId),
   };

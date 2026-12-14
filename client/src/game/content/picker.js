@@ -3,28 +3,19 @@ import { CODE_LINES, CODE_TOKENS, COMMON, NUMBER_SENTENCES, QUOTES, SENTENCES } 
 
 const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 const stripPunctuation = (s) => s.replace(/[.,;:!?'"()\-%]/g, '').replace(/\s+/g, ' ').trim();
+const always = () => true;
 
 /**
- * Builds the text for zombies from the chosen content and options.
- * options: { punctuation, numbers, capitals }
- * weightOf(char) -> 0..3, higher for keys the player struggles with.
+ * A shuffle bag: every item comes up once before any item can come back.
+ * take(filter) returns an unused item that passes the filter, or null if there is none.
+ * take(filter, { refill: true }) puts the filter's items back in the bag first when they are all used up.
  */
-export function createPicker(content, options, weightOf) {
-  const recent = [];
-  const remember = (t) => {
-    recent.push(t);
-    if (recent.length > 12) recent.shift();
-    return t;
-  };
+export function createBag(list, weightOf = null) {
+  const used = new Set();
 
-  function weighted(list) {
-    const pool = list.filter((x) => !recent.includes(x));
-    const items = pool.length ? pool : list;
-    const weights = items.map((w) => {
-      let sum = 0;
-      for (const ch of w) sum += weightOf(ch.toLowerCase());
-      return 1 + (sum / w.length) * 3;
-    });
+  function choose(items) {
+    if (!weightOf) return pick(items);
+    const weights = items.map(weightOf);
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < items.length; i++) {
       r -= weights[i];
@@ -32,6 +23,42 @@ export function createPicker(content, options, weightOf) {
     }
     return items[items.length - 1];
   }
+
+  return {
+    take(filter = always, { refill = false } = {}) {
+      let pool = list.filter((x) => !used.has(x) && filter(x));
+      if (!pool.length && refill) {
+        pool = list.filter(filter);
+        for (const x of pool) used.delete(x);
+      }
+      if (!pool.length) return null;
+      const x = choose(pool);
+      used.add(x);
+      return x;
+    },
+    get used() {
+      return used.size;
+    },
+  };
+}
+
+/**
+ * Builds the text for zombies from the chosen content and options.
+ * options: { punctuation, numbers, capitals }
+ * weightOf(char) -> 0..3, higher for keys the player struggles with.
+ */
+export function createPicker(content, options, weightOf) {
+  // weak keys nudge the order words come out of the bag; they never make a word repeat sooner
+  const wordWeight = (w) => {
+    let sum = 0;
+    for (const ch of w) sum += weightOf(ch.toLowerCase());
+    return 1 + (sum / w.length) * 3;
+  };
+  const words = createBag(content === 'code' ? CODE_TOKENS : COMMON, wordWeight);
+  const sentences = createBag(SENTENCES);
+  const numberSentences = createBag(NUMBER_SENTENCES);
+  const quotes = createBag(QUOTES);
+  const codeLines = createBag(CODE_LINES);
 
   function styleWord(w) {
     if (options.numbers && Math.random() < 0.15) return String(randInt(2, 999));
@@ -48,32 +75,42 @@ export function createPicker(content, options, weightOf) {
     return out;
   }
 
+  const fits = {
+    short: (w) => w.length <= 4,
+    medium: (w) => w.length >= 5 && w.length <= 6,
+    long: (w) => w.length >= 7,
+    any: always,
+  };
+
   return {
-    /** A single word. kind: 'short' (<=4) | 'medium' (5-6) | 'long' (7+) | 'any' */
-    word(kind = 'any') {
-      if (content === 'code') return remember(weighted(CODE_TOKENS));
-      const fits = {
-        short: (w) => w.length <= 4,
-        medium: (w) => w.length >= 5 && w.length <= 6,
-        long: (w) => w.length >= 7,
-        any: () => true,
-      }[kind];
-      const list = COMMON.filter(fits);
-      return remember(styleWord(weighted(list.length ? list : COMMON)));
+    /**
+     * A single word. kind: 'short' (<=4) | 'medium' (5-6) | 'long' (7+) | 'any'
+     * accept(text) lets the caller reject words (for example a first letter another zombie already uses).
+     * Only the word that is returned counts as used.
+     */
+    word(kind = 'any', accept = always) {
+      if (content === 'code') {
+        return words.take(accept) ?? words.take(accept, { refill: true }) ?? words.take(always, { refill: true });
+      }
+      const inKind = fits[kind] || always;
+      const base =
+        words.take((w) => inKind(w) && accept(w)) ?? // the right length, not used yet
+        words.take(accept) ?? // any length, not used yet
+        words.take((w) => inKind(w) && accept(w), { refill: true }) ?? // this length again, all used up
+        words.take(always, { refill: true });
+      const styled = styleWord(base);
+      return accept(styled) ? styled : base;
     },
 
     /** A long text for a brute. */
     sentence() {
-      if (content === 'code') return remember(pick(CODE_LINES.filter((l) => !recent.includes(l))) || pick(CODE_LINES));
+      if (content === 'code') return codeLines.take(always, { refill: true });
       if (content === 'quotes') {
-        const [q, author] = pick(QUOTES.filter(([t]) => !recent.includes(t))) || pick(QUOTES);
-        remember(q);
+        const [q, author] = quotes.take(always, { refill: true });
         return { text: styleSentence(q), author };
       }
-      const list = options.numbers && Math.random() < 0.5 ? NUMBER_SENTENCES : SENTENCES;
-      const s = pick(list.filter((x) => !recent.includes(x))) || pick(list);
-      remember(s);
-      return styleSentence(s);
+      const bag = options.numbers && Math.random() < 0.5 ? numberSentences : sentences;
+      return styleSentence(bag.take(always, { refill: true }));
     },
 
     /** A short phrase for the boss in Words mode. */

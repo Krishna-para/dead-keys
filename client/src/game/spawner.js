@@ -93,10 +93,9 @@ export class Spawner {
     const kind = { runner: 'short', tank: 'long', armored: 'medium' }[type] || pick(['short', 'medium', 'medium', 'long']);
 
     // prefer a first letter no other zombie uses, so the target lock is never ambiguous
-    // after a few tries any word length is allowed, so a big horde can still get unique letters
-    const taken = (t) => alive.some((z) => z.text[0] === t[0] || z.text === t);
-    let text = this.picker.word(kind);
-    for (let i = 0; i < 40 && taken(text); i++) text = this.picker.word(i < 12 ? kind : 'any');
+    // (the picker falls back to other word lengths, so a big horde can still get unique letters)
+    const unused = (t) => !alive.some((z) => z.text[0] === t[0] || z.text === t);
+    const text = this.picker.word(kind, unused);
 
     const busy = new Set(alive.filter((z) => z.x > SPAWN_X - 260).map((z) => z.lane));
     const free = [0, 1, 2].filter((l) => !busy.has(l));
