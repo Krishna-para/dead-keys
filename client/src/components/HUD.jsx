@@ -1,9 +1,9 @@
 const WINDOW = 48; // characters shown at once in the bottom readout (fits the 840px bar at 26px)
 
-function Readout({ target }) {
+function Readout({ target, race }) {
   if (!target) {
     return (
-      <div className="line idle">Type the first letter of any zombie's text to lock on. Tab drops the target, Esc pauses.</div>
+      <div className="line idle">Type the first letter of any zombie's text to lock on. Tab drops the target{race ? '.' : ', Esc pauses.'}</div>
     );
   }
   const { text, typed } = target;
@@ -24,7 +24,7 @@ function Readout({ target }) {
 
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export default function HUD({ hud, level, levelName, targetWpm, weaponName, env }) {
+export default function HUD({ hud, level, levelName, targetWpm, weaponName, env, race = false }) {
   if (!hud) return null;
   const horror = env === 'horror';
   return (
@@ -70,9 +70,9 @@ export default function HUD({ hud, level, levelName, targetWpm, weaponName, env 
       <div className="readout">
         <div className="head">
           <span className="lbl">{hud.target ? (hud.target.brute ? 'SENTENCE' : 'TARGET') : 'NO TARGET'}</span>
-          <span className="lbl">{hud.target?.author ? `— ${hud.target.author}` : 'TAB DROP TARGET · ESC PAUSE'}</span>
+          <span className="lbl">{hud.target?.author ? `— ${hud.target.author}` : race ? 'TAB DROP TARGET · NO PAUSE IN RACES' : 'TAB DROP TARGET · ESC PAUSE'}</span>
         </div>
-        <Readout target={hud.target} />
+        <Readout target={hud.target} race={race} />
       </div>
 
       <div className="hud-lives">

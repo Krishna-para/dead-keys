@@ -8,6 +8,7 @@ import StatsPage from './pages/StatsPage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import HowToPlayPage from './pages/HowToPlayPage.jsx';
+import RacePage from './pages/RacePage.jsx';
 
 export default function App() {
   return (
@@ -16,6 +17,8 @@ export default function App() {
         <Route path="/" element={<MenuPage />} />
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/play" element={<GamePage />} />
+        <Route path="/race" element={<RacePage />} />
+        <Route path="/race/:code" element={<RacePage />} />
         <Route path="/loadout" element={<LoadoutPage />} />
         <Route path="/stats" element={<StatsPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />

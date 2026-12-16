@@ -1,5 +1,5 @@
 import { HORDE, KILL_X, LANES, SPAWN_X, ZOMBIE_TYPES, hordeSize, travelTime } from './constants.js';
-import { pick, rand } from './utils.js';
+import { defaultRng } from './rng.js';
 
 const DISTANCE = SPAWN_X - KILL_X;
 
@@ -8,7 +8,8 @@ const DISTANCE = SPAWN_X - KILL_X;
  * zombies arrive exactly as fast as a player typing at the target can clear them.
  */
 export class Spawner {
-  constructor({ content, level, targetWpm, picker, duration = null, onHordeWarning, onHorde }) {
+  constructor({ content, level, targetWpm, picker, duration = null, rng = defaultRng, onHordeWarning, onHorde }) {
+    this.rng = rng; // seeded in races, so every player gets the same zombie types, lanes and hidden letters
     this.content = content;
     this.level = level;
     this.cps = (targetWpm * 5) / 60; // characters per second at the target speed
@@ -83,14 +84,14 @@ export class Spawner {
   }
 
   walker(alive, force = {}) {
-    const r = Math.random();
+    const r = this.rng.random();
     let type = force.type || 'walker';
     if (force.type) {
       /* keep the forced type */
     } else if (this.level >= 2 && r < 0.15) type = 'runner';
     else if (this.level >= 3 && r < 0.27) type = 'tank';
     else if (this.level >= 4 && r < 0.39) type = 'armored';
-    const kind = { runner: 'short', tank: 'long', armored: 'medium' }[type] || pick(['short', 'medium', 'medium', 'long']);
+    const kind = { runner: 'short', tank: 'long', armored: 'medium' }[type] || this.rng.pick(['short', 'medium', 'medium', 'long']);
 
     // prefer a first letter no other zombie uses, so the target lock is never ambiguous
     // (the picker falls back to other word lengths, so a big horde can still get unique letters)
@@ -99,10 +100,10 @@ export class Spawner {
 
     const busy = new Set(alive.filter((z) => z.x > SPAWN_X - 260).map((z) => z.lane));
     const free = [0, 1, 2].filter((l) => !busy.has(l));
-    const lane = force.lane ?? pick(free.length ? free : [0, 1, 2]);
+    const lane = force.lane ?? this.rng.pick(free.length ? free : [0, 1, 2]);
     const cfg = ZOMBIE_TYPES[type];
     const T = travelTime(this.level) * cfg.travel;
-    return makeZombie({ text, type, lane, speed: DISTANCE / T, size: cfg.size });
+    return makeZombie({ text, type, lane, speed: DISTANCE / T, size: cfg.size }, this.rng);
   }
 
   brute() {
@@ -110,11 +111,11 @@ export class Spawner {
     const text = typeof s === 'string' ? s : s.text;
     const author = typeof s === 'string' ? null : s.author;
     const T = (text.length / this.cps) * 1.3 + 4; // a little extra time to read a long text
-    return makeZombie({ text, author, type: 'brute', lane: 1, speed: DISTANCE / T, size: 1 });
+    return makeZombie({ text, author, type: 'brute', lane: 1, speed: DISTANCE / T, size: 1 }, this.rng);
   }
 }
 
-export function makeZombie({ text, author = null, type, lane, speed, size }) {
+export function makeZombie({ text, author = null, type, lane, speed, size }, rng = defaultRng) {
   const L = LANES[lane];
   const z = {
     text, author, type, lane, speed,
@@ -122,7 +123,7 @@ export function makeZombie({ text, author = null, type, lane, speed, size }) {
     x: SPAWN_X,
     y: L.y,
     s: L.s * size * (type === 'brute' ? 1 : 0.95),
-    t: rand(0, 6),
+    t: rng.rand(0, 6),
     push: 0,
     hit: 0,
     dead: false,
@@ -134,7 +135,7 @@ export function makeZombie({ text, author = null, type, lane, speed, size }) {
   if (type === 'armored' && text.length >= 5) {
     z.mask = Array(text.length).fill(false);
     for (let n = 2; n > 0; ) {
-      const i = 1 + Math.floor(Math.random() * (text.length - 1)); // first letter always visible
+      const i = 1 + Math.floor(rng.random() * (text.length - 1)); // first letter always visible
       if (!z.mask[i]) {
         z.mask[i] = true;
         n--;

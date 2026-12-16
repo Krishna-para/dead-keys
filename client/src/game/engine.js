@@ -6,6 +6,7 @@ import { RunTracker, globalAvg, weakness } from './keyStats.js';
 import { killPoints, letterPoints, multiplier } from './scoring.js';
 import { Spawner } from './spawner.js';
 import { createPicker } from './content/picker.js';
+import { defaultRng, makeRng, seededRandom } from './rng.js';
 import { getTheme } from './themes/index.js';
 import { RAMP } from '../data/options.js';
 import { Effects, drawShot } from './render/fx.js';
@@ -20,7 +21,9 @@ const INTRO = 2.2; // seconds of "get ready" before the first zombie
  * The game. It knows nothing about React: give it a canvas, a config and callbacks.
  *
  * cfg: { content, options, session, speed, speedMult, ramp, level, targetWpm, levelName, environment, character, weapon,
- *        color, sound, sfxVolume, ambienceVolume, keys, pixelRatio }
+ *        color, sound, sfxVolume, ambienceVolume, keys, pixelRatio, seed?, race? }
+ * seed: every player in a race gets the same seed, so the same words and zombies (no weak-key practice then).
+ * race: a multiplayer race; it cannot be paused, because the other players keep going.
  * callbacks: { onHud(snapshot), onBanner({ title, sub }), onPause(bool), onGameOver(result) }
  */
 export class Game {
@@ -39,7 +42,9 @@ export class Game {
 
     const keys = cfg.keys || {};
     const gAvg = globalAvg(keys);
-    const picker = createPicker(cfg.content, cfg.options || {}, (ch) => weakness(keys, ch, gAvg));
+    const rng = cfg.seed != null ? makeRng(seededRandom(cfg.seed)) : defaultRng;
+    const weightOf = cfg.seed != null ? null : (ch) => weakness(keys, ch, gAvg);
+    const picker = createPicker(cfg.content, cfg.options || {}, weightOf, rng);
     this.duration = cfg.session === 'endless' ? null : Number(cfg.session);
     this.hordes = new Map(); // id -> { size, killed, lost }
     this.spawner = new Spawner({
@@ -47,6 +52,7 @@ export class Game {
       level: cfg.level,
       targetWpm: cfg.targetWpm,
       picker,
+      rng,
       duration: this.duration,
       onHordeWarning: (size) => {
         this.cb.onBanner?.({ title: 'Horde incoming', sub: `${size} zombies at once`, small: true, warn: true });
@@ -112,7 +118,7 @@ export class Game {
   }
 
   pause() {
-    if (this.status !== 'play') return;
+    if (this.status !== 'play' || this.cfg.race) return; // the other racers keep going
     this.status = 'pause';
     this.sound.ctx?.suspend().catch(() => {});
     this.cb.onPause?.(true);
@@ -432,6 +438,7 @@ export class Game {
       timeLeft: this.duration ? Math.max(0, this.duration - this.elapsed) : null,
       progress: this.duration ? clamp(this.elapsed / this.duration, 0, 1) : null,
       kills: this.kills,
+      chars: this.tracker.correct + this.gaps, // correct characters typed (a racer's position on the race track)
       speed: this.walkMult,
       intro: this.time < 0,
       target: t

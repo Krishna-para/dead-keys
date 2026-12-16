@@ -1,4 +1,4 @@
-import { pick, randInt } from '../utils.js';
+import { defaultRng } from '../rng.js';
 import { CODE_LINES, CODE_TOKENS, COMMON, NUMBER_SENTENCES, QUOTES, SENTENCES } from './lists.js';
 
 const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -10,13 +10,13 @@ const always = () => true;
  * take(filter) returns an unused item that passes the filter, or null if there is none.
  * take(filter, { refill: true }) puts the filter's items back in the bag first when they are all used up.
  */
-export function createBag(list, weightOf = null) {
+export function createBag(list, weightOf = null, rng = defaultRng) {
   const used = new Set();
 
   function choose(items) {
-    if (!weightOf) return pick(items);
+    if (!weightOf) return rng.pick(items);
     const weights = items.map(weightOf);
-    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    let r = rng.random() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < items.length; i++) {
       r -= weights[i];
       if (r <= 0) return items[i];
@@ -45,26 +45,27 @@ export function createBag(list, weightOf = null) {
 /**
  * Builds the text for zombies from the chosen content and options.
  * options: { punctuation, numbers, capitals }
- * weightOf(char) -> 0..3, higher for keys the player struggles with.
+ * weightOf(char) -> 0..3, higher for keys the player struggles with (null: no weak-key practice, as in races).
+ * rng: where the randomness comes from (a seeded one in races, so every player gets the same words).
  */
-export function createPicker(content, options, weightOf) {
+export function createPicker(content, options, weightOf, rng = defaultRng) {
   // weak keys nudge the order words come out of the bag; they never make a word repeat sooner
-  const wordWeight = (w) => {
+  const wordWeight = weightOf && ((w) => {
     let sum = 0;
     for (const ch of w) sum += weightOf(ch.toLowerCase());
     return 1 + (sum / w.length) * 3;
-  };
-  const words = createBag(content === 'code' ? CODE_TOKENS : COMMON, wordWeight);
-  const sentences = createBag(SENTENCES);
-  const numberSentences = createBag(NUMBER_SENTENCES);
-  const quotes = createBag(QUOTES);
-  const codeLines = createBag(CODE_LINES);
+  });
+  const words = createBag(content === 'code' ? CODE_TOKENS : COMMON, wordWeight, rng);
+  const sentences = createBag(SENTENCES, null, rng);
+  const numberSentences = createBag(NUMBER_SENTENCES, null, rng);
+  const quotes = createBag(QUOTES, null, rng);
+  const codeLines = createBag(CODE_LINES, null, rng);
 
   function styleWord(w) {
-    if (options.numbers && Math.random() < 0.15) return String(randInt(2, 999));
+    if (options.numbers && rng.random() < 0.15) return String(rng.randInt(2, 999));
     let out = w;
-    if (options.capitals && Math.random() < 0.25) out = cap(out);
-    if (options.punctuation && Math.random() < 0.2) out += pick([',', '.', ';', '!', '?', ':']);
+    if (options.capitals && rng.random() < 0.25) out = cap(out);
+    if (options.punctuation && rng.random() < 0.2) out += rng.pick([',', '.', ';', '!', '?', ':']);
     return out;
   }
 
@@ -109,7 +110,7 @@ export function createPicker(content, options, weightOf) {
         const [q, author] = quotes.take(always, { refill: true });
         return { text: styleSentence(q), author };
       }
-      const bag = options.numbers && Math.random() < 0.5 ? numberSentences : sentences;
+      const bag = options.numbers && rng.random() < 0.5 ? numberSentences : sentences;
       return styleSentence(bag.take(always, { refill: true }));
     },
 

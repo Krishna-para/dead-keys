@@ -17,6 +17,7 @@ import { ProgressProvider } from './context/ProgressContext.jsx';
 import './styles/theme.css';
 import './styles/ui.css';
 import './styles/hud.css';
+import './styles/race.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

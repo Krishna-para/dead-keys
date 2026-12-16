@@ -52,6 +52,13 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - Zombie types: runners, tanks and armored zombies that hide letters as `_`.
 - Real weapon feel: muzzle flash, tracer rounds, ejected shell casings, impact sparks, recoil and screen shake.
 
+**Multiplayer races**
+- **Race 1 to 3 friends live.** Create a room, share the invite link (or the 6-letter code), and everyone joins a lobby.
+- The host picks the mode, level (1–28) and length (1, 2 or 4 minutes). Everyone races as the same character with the same weapon, against **the same zombies and words**.
+- Each racer gets their own colour. A **live race track** shows everyone's position (correct characters typed) against a target-pace line, with WPM and accuracy, while you type.
+- A versus countdown before the race and a **podium** with the full ranking after it.
+- Ranking: reaching the end first, then 90%+ accuracy, then the highest WPM. Races don't count toward levels or the leaderboard.
+
 **Training**
 - **28-level path** per mode, 3 WPM apart: 20 WPM (Recruit I) to 101 WPM (Grandmaster IV). Code targets are 70% of that (14 to 71 WPM).
 - Each mode (Words, Sentences, Quotes, Code) has its **own progress**; characters and weapons unlock with your best level in any mode.
@@ -130,12 +137,24 @@ flowchart LR
 - **One deployable unit.** A multi-stage `Dockerfile` builds the React app, then runs Express, which serves both the game and the API on one port.
 - **No accounts.** Each browser gets a random player ID, sent in an `X-Player-Id` header.
 
+### Multiplayer races
+
+Races use **Socket.io** on the same port as the API. No game runs on the server: each browser runs its own game, and the server only manages rooms, starts races and passes progress around.
+
+1. The host creates a room (`room:create`) and shares `/race/<code>`. Friends join with `room:join` (2–4 players).
+2. The host starts the race. The server picks a random **seed** and sends it to everyone with a 3-second countdown (`race:start`).
+3. The word picker and the spawner draw from a seeded random generator (`client/src/game/rng.js`), so the same seed gives every player the same words, zombie types, lanes and hidden letters. Weak-key practice is off in races so nothing differs between players. Effects and sounds still use `Math.random`.
+4. Each browser sends its WPM, accuracy, kills and lives about 4 times a second (`race:progress`), and its result at the end (`race:finish`).
+5. When everyone has finished (or left), the server ranks the racers (`shared/race.js`) and sends `race:results`.
+
+Rooms live in memory, which suits a single server; a redeploy ends running races. Each browser tab races as its own player, so a race can be tested in two tabs. A player who reloads mid-race rejoins the room and sits that race out.
+
 ## Tech stack
 
 | Layer | Tools |
 |---|---|
 | Frontend | React 19, React Router, Vite, Canvas 2D, Web Audio API, self-hosted fonts (Fontsource) |
-| Backend | Node.js 22, Express 5, better-sqlite3, Helmet, express-rate-limit |
+| Backend | Node.js 22, Express 5, Socket.io, better-sqlite3, Helmet, express-rate-limit |
 | Testing | Node's built-in test runner (API tests on an in-memory database) |
 | DevOps | Docker (multi-stage), Docker Compose, Railway (volume + health check), npm workspaces |
 
@@ -189,10 +208,11 @@ Every push to `main` redeploys automatically. Railway sets `PORT`, and the serve
 dead-keys/
 ├─ Dockerfile, docker-compose.yml, package.json (npm workspaces)
 ├─ shared/levels.js          the 28-level path, used by both client and server
+├─ shared/race.js            race rules: players, lengths, ranking
 ├─ client/                    React app (Vite)
 │  ├─ public/sounds/          optional recordings + manifest.json
 │  └─ src/
-│     ├─ pages/               Menu, Setup, Game, Debrief, Loadout, Stats, Leaderboard, Settings, HowToPlay
+│     ├─ pages/               Menu, Setup, Game, Race, Debrief, Loadout, Stats, Leaderboard, Settings, HowToPlay
 │     ├─ components/          Stage (scales a 1440×720 layout), HUD, WpmChart, KeyHeatmap, LevelPath…
 │     ├─ context/ hooks/      settings, progress (server + offline fallback), useGameLoop
 │     ├─ data/                levels, options, characters, weapons
@@ -200,6 +220,7 @@ dead-keys/
 │     └─ game/                engine (no React)
 │        ├─ engine.js         loop, shooting, kills, sessions, results
 │        ├─ spawner.js        target-WPM pacing, zombie types, hordes
+│        ├─ rng.js            seeded random numbers (same game for every racer)
 │        ├─ input.js          target lock, typos, weapon jam
 │        ├─ audio.js          synthesised sound + optional files
 │        ├─ keyStats.js       WPM, accuracy, consistency, weak keys
@@ -208,7 +229,8 @@ dead-keys/
 │        └─ render/           silhouettes, effects, word labels
 └─ server/                    Express + SQLite
    ├─ src/                    routes, controllers, models, middleware, config, utils
-   └─ test/api.test.js
+   ├─ src/race/raceServer.js  multiplayer rooms and races (Socket.io)
+   └─ test/                   api.test.js, race.test.js
 ```
 
 ## API
@@ -248,6 +270,7 @@ The tests run against an in-memory SQLite database. They cover:
 - renaming a player
 - resetting data
 - upgrading a database from the first version
+- multiplayer races with real Socket.io clients: creating and joining rooms, full rooms, starting, live progress, results and ranking, the host leaving, and a racer dropping out
 
 ## Known limitations
 
