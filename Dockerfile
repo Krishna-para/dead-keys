@@ -9,11 +9,12 @@ COPY shared shared
 COPY client client
 RUN npm run build -w client
 
-# ---- Stage 2: small runtime image with Express + SQLite ----
+# ---- Stage 2: small runtime image with Express (Postgres via DATABASE_URL) ----
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production \
     PORT=4000 \
     DB_PATH=/app/data/dead-keys.db \
+    PGLITE_DIR=/app/data/pglite \
     CLIENT_DIST=/app/client/dist
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./

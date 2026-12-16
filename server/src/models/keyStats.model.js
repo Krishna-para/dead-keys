@@ -4,36 +4,49 @@ const DECAY_AFTER = 500;
 const DECAY_FACTOR = 0.6;
 
 export function keyStatsModel(db) {
-  const all = db.prepare('SELECT key, attempts, errors, time_total, time_count FROM key_stats WHERE player_id = ?');
-  const upsert = db.prepare(`
-    INSERT INTO key_stats (player_id, key, attempts, errors, time_total, time_count)
-    VALUES (@playerId, @key, @a, @e, @t, @n)
-    ON CONFLICT(player_id, key) DO UPDATE SET
-      attempts   = attempts   + excluded.attempts,
-      errors     = errors     + excluded.errors,
-      time_total = time_total + excluded.time_total,
-      time_count = time_count + excluded.time_count`);
-  const decay = db.prepare(`
-    UPDATE key_stats
-       SET attempts = attempts * @f, errors = errors * @f,
-           time_total = time_total * @f, time_count = time_count * @f
-     WHERE player_id = @playerId AND attempts > @limit`);
-  const removeAll = db.prepare('DELETE FROM key_stats WHERE player_id = ?');
-
   return {
     /** Returns { a: {a, e, t, n}, ... } (attempts, errors, total ms, timed count). */
-    getAll(playerId) {
+    async getAll(playerId) {
+      const rows = await db.query(
+        'SELECT key, attempts, errors, time_total, time_count FROM key_stats WHERE player_id = $1',
+        [playerId],
+      );
       const out = {};
-      for (const r of all.all(playerId)) {
-        out[r.key] = { a: r.attempts, e: r.errors, t: r.time_total, n: r.time_count };
-      }
+      for (const r of rows) out[r.key] = { a: r.attempts, e: r.errors, t: r.time_total, n: r.time_count };
       return out;
     },
-    /** Adds the stats of one run. Call inside a transaction. */
-    merge(playerId, keys) {
-      for (const [key, k] of Object.entries(keys)) upsert.run({ playerId, key, a: k.a, e: k.e, t: k.t, n: k.n });
-      decay.run({ playerId, f: DECAY_FACTOR, limit: DECAY_AFTER });
+
+    /** Adds the stats of one run, all keys in one statement. Pass the transaction as q. */
+    async merge(playerId, keys, q = db) {
+      const list = Object.entries(keys);
+      if (list.length) {
+        await q.query(
+          `INSERT INTO key_stats (player_id, key, attempts, errors, time_total, time_count)
+           SELECT $1, k, a, e, t, n
+           FROM unnest($2::text[], $3::float8[], $4::float8[], $5::float8[], $6::float8[]) AS u(k, a, e, t, n)
+           ON CONFLICT (player_id, key) DO UPDATE SET
+             attempts   = key_stats.attempts   + EXCLUDED.attempts,
+             errors     = key_stats.errors     + EXCLUDED.errors,
+             time_total = key_stats.time_total + EXCLUDED.time_total,
+             time_count = key_stats.time_count + EXCLUDED.time_count`,
+          [
+            playerId,
+            list.map(([key]) => key),
+            list.map(([, k]) => k.a),
+            list.map(([, k]) => k.e),
+            list.map(([, k]) => k.t),
+            list.map(([, k]) => k.n),
+          ],
+        );
+      }
+      await q.query(
+        `UPDATE key_stats
+            SET attempts = attempts * $2, errors = errors * $2, time_total = time_total * $2, time_count = time_count * $2
+          WHERE player_id = $1 AND attempts > $3`,
+        [playerId, DECAY_FACTOR, DECAY_AFTER],
+      );
     },
-    removeAll: (playerId) => removeAll.run(playerId),
+
+    removeAll: (playerId, q = db) => q.query('DELETE FROM key_stats WHERE player_id = $1', [playerId]),
   };
 }

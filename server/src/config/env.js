@@ -22,6 +22,10 @@ function trustProxy(v) {
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 4000,
+  // Postgres connection address (Neon in production). Without it, a local PGlite database in pgliteDir is used.
+  databaseUrl: process.env.DATABASE_URL || '',
+  pgliteDir: process.env.PGLITE_DIR || path.join(serverRoot, 'data', 'pglite'),
+  // The old SQLite file. If it exists, its data is copied into Postgres once (see db/importSqlite.js).
   dbPath: process.env.DB_PATH || path.join(serverRoot, 'data', 'dead-keys.db'),
   clientDist: process.env.CLIENT_DIST || path.join(repoRoot, 'client', 'dist'),
   trustProxy: trustProxy(process.env.TRUST_PROXY),

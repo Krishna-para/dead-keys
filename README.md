@@ -12,7 +12,7 @@ Every correct key fires a shot. Finish the word to drop the zombie. One typo jam
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white)
 ![Railway](https://img.shields.io/badge/Deployed%20on-Railway-0B0D0E?logo=railway&logoColor=white)
 
@@ -126,7 +126,7 @@ flowchart LR
   end
   subgraph Server[Express on Node.js]
     API[REST API<br/>validation, rate limit]
-    DB[(SQLite)]
+    DB[(PostgreSQL<br/>Neon in production)]
     API --> DB
   end
   UI -- "/api/*" --> API
@@ -154,7 +154,7 @@ Rooms live in memory, which suits a single server; a redeploy ends running races
 | Layer | Tools |
 |---|---|
 | Frontend | React 19, React Router, Vite, Canvas 2D, Web Audio API, self-hosted fonts (Fontsource) |
-| Backend | Node.js 22, Express 5, Socket.io, better-sqlite3, Helmet, express-rate-limit |
+| Backend | Node.js 22, Express 5, Socket.io, PostgreSQL (`pg`, Neon in production, PGlite locally), Helmet, express-rate-limit |
 | Testing | Node's built-in test runner (API tests on an in-memory database) |
 | DevOps | Docker (multi-stage), Docker Compose, Railway (volume + health check), npm workspaces |
 
@@ -195,8 +195,8 @@ Open **http://localhost:4000**. The database is kept in the `dead-keys-data` vol
 
 1. **New Project → Deploy from GitHub repo**, then pick this repository.
 2. Keep **one** service with an empty Root Directory, and set **Builder** to **Dockerfile**. Remove any start command or watch paths Railway suggests.
-3. Attach a **volume** at `/app/data`, where the SQLite database lives.
-4. Add the variable `RAILWAY_RUN_UID=0`, so the container can write to the volume.
+3. Create a Postgres database (for example a free [Neon](https://neon.com) project in the same region) and add its connection string as the variable **`DATABASE_URL`**.
+4. Optional: attach a **volume** at `/app/data` with the variable `RAILWAY_RUN_UID=0`. It is only needed if you are moving from the old SQLite version: on the first start, the server copies `/app/data/dead-keys.db` into Postgres once.
 5. Set the healthcheck path to `/api/health`.
 6. **Settings → Networking → Generate Domain**.
 
@@ -227,7 +227,7 @@ dead-keys/
 │        ├─ content/          words, sentences, quotes, code + shuffle-bag picker
 │        ├─ themes/           tactical.js, horror.js
 │        └─ render/           silhouettes, effects, word labels
-└─ server/                    Express + SQLite
+└─ server/                    Express + PostgreSQL
    ├─ src/                    routes, controllers, models, middleware, config, utils
    ├─ src/race/raceServer.js  multiplayer rooms and races (Socket.io)
    └─ test/                   api.test.js, race.test.js
@@ -249,6 +249,14 @@ Rate limits are per player (240 requests and 30 saved runs a minute), plus 3,000
 | `DELETE /api/progress` | Delete your runs and stats |
 | `GET /api/leaderboard?mode=words&limit=50` | Players ranked by highest level cleared, then best WPM (90%+ accuracy runs first), then accuracy. Returns `{ total, rows, you }`; `you` is your own row even outside the top. Cached for 5 seconds |
 
+## Database
+
+The game stores players, runs and per-key stats in **PostgreSQL**:
+
+- **Production:** a managed Postgres (Neon), reached through `DATABASE_URL` with a small connection pool (`server/src/db/database.js`).
+- **Local development and tests:** [PGlite](https://pglite.dev), real Postgres compiled to WebAssembly that runs inside Node. Nothing to install: `npm run dev` keeps its data in `server/data/pglite`.
+- **Moving from SQLite:** the game first stored everything in one SQLite file. When the server starts and its Postgres database has never imported anything, it copies every player, run and key stat from the old file in a single transaction and records that in a `meta` table, so the copy happens exactly once. The old file is left untouched as a backup (`server/src/db/importSqlite.js`).
+
 ## Configuration
 
 Everything has a default, so no `.env` is needed. To change something, copy `.env.example` to `.env`.
@@ -256,7 +264,11 @@ Everything has a default, so no `.env` is needed. To change something, copy `.en
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `4000` | Express port (Railway sets this automatically) |
-| `DB_PATH` | `server/data/dead-keys.db` | SQLite file (`/app/data/dead-keys.db` in Docker) |
+| `DATABASE_URL` | none | Postgres connection string (Neon in production). Unset: a local PGlite database is used |
+| `PGLITE_DIR` | `server/data/pglite` | Where the local PGlite database keeps its data |
+| `PG_POOL_MAX` | `10` | Connections kept open to Postgres |
+| `DB_PATH` | `server/data/dead-keys.db` | The old SQLite file; if it exists, it is copied into Postgres once |
+| `TRUST_PROXY` | 1 on Railway | Proxy hops in front of the server, for per-player rate limits |
 
 ## Testing
 
@@ -264,14 +276,15 @@ Everything has a default, so no `.env` is needed. To change something, copy `.en
 npm test
 ```
 
-The tests run against an in-memory SQLite database. They cover:
+The tests run against Postgres: an in-memory PGlite database by default, so nothing needs installing. To run them against a real Postgres server instead, set `TEST_DATABASE_URL` (each test file gets its own temporary schema). They cover:
 - validation
 - the level-clear rule
 - merging key stats
 - the leaderboard
 - renaming a player
 - resetting data
-- upgrading a database from the first version
+- upgrading an old SQLite file and copying it into Postgres exactly once
+- the leaderboard ranking and per-player rate limits
 - multiplayer races with real Socket.io clients: creating and joining rooms, full rooms, starting, live progress, results and ranking, the host leaving, and a racer dropping out
 
 ## Known limitations
@@ -290,6 +303,6 @@ The tests run against an in-memory SQLite database. They cover:
 
 <div align="center">
 
-Built by **[Krishna Para](https://github.com/Krishna-para)**: React · Node.js · Express · SQLite · Docker
+Built by **[Krishna Para](https://github.com/Krishna-para)**: React · Node.js · Express · PostgreSQL · Socket.io · Docker
 
 </div>
