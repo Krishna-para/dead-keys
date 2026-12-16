@@ -72,7 +72,7 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - Two environments, **Tactical City** and **Dark Horror**, with their own colours, fonts, backgrounds and ambience.
 - Sound generated in the browser with the Web Audio API: layered gunshots, casing clinks, zombie growls and ambience. No audio files are required; real recordings can be dropped in.
 - Loadout: 4 characters with perks and 3 weapons (SMG, shuriken, kunai), unlocked by level.
-- Shared leaderboard per content type, plus a stats dashboard.
+- Leaderboard per mode, **ranked by highest level cleared, then best WPM, then accuracy**, with your own rank shown even outside the top 50. Plus a stats dashboard.
 - Works offline: if the server is unreachable, progress is saved in the browser.
 
 ## How it works
@@ -237,6 +237,8 @@ dead-keys/
 
 All routes except `/api/health` and `/api/leaderboard` need an `X-Player-Id` header.
 
+Rate limits are per player (240 requests and 30 saved runs a minute), plus 3,000 requests a minute per address against floods. Behind a proxy such as Railway, set `TRUST_PROXY` so the server sees each player's real address (it defaults to 1 hop when it detects Railway).
+
 | Method & path | Purpose |
 |---|---|
 | `GET /api/health` | Health check |
@@ -245,7 +247,7 @@ All routes except `/api/health` and `/api/leaderboard` need an `X-Player-Id` hea
 | `GET /api/runs?limit=` | Recent runs |
 | `PUT /api/player` | Set your leaderboard name |
 | `DELETE /api/progress` | Delete your runs and stats |
-| `GET /api/leaderboard?mode=words` | Best run per player for a content type |
+| `GET /api/leaderboard?mode=words&limit=50` | Players ranked by highest level cleared, then best WPM (90%+ accuracy runs first), then accuracy. Returns `{ total, rows, you }`; `you` is your own row even outside the top. Cached for 5 seconds |
 
 ## Configuration
 

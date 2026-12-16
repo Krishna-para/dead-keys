@@ -2,18 +2,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { isValidPlayerId } from './utils/validators.js';
 import routes from './routes/index.js';
 import { createModels } from './models/index.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+
+// Requests allowed per minute. Each player has their own allowance (keyed by their player id), so busy times
+// don't block everyone. The per-address limit only stops floods from one machine (a whole office or school
+// can still play together behind one address).
+export const DEFAULT_LIMITS = { perPlayer: 240, runsPerPlayer: 30, perAddress: 3000 };
 
 /**
  * Builds the Express app. The database and settings are passed in
  * so tests can use an in-memory database.
  */
-export function createApp({ db, clientDist }) {
+export function createApp({ db, clientDist, trustProxy = false, limits = DEFAULT_LIMITS }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', trustProxy);
   app.locals.models = createModels(db);
 
   app.use(
@@ -27,7 +34,16 @@ export function createApp({ db, clientDist }) {
   );
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }));
+  const byAddress = (req) => ipKeyGenerator(req.ip);
+  const byPlayer = (req) => {
+    const id = req.get('X-Player-Id');
+    return isValidPlayerId(id) ? `player:${id}` : `ip:${byAddress(req)}`;
+  };
+  const limiter = (limit, keyGenerator) =>
+    rateLimit({ windowMs: 60_000, limit, keyGenerator, standardHeaders: 'draft-7', legacyHeaders: false });
+  app.use('/api', limiter(limits.perAddress, byAddress));
+  app.use('/api', limiter(limits.perPlayer, byPlayer));
+  app.post('/api/runs', limiter(limits.runsPerPlayer, byPlayer)); // saving runs: a 1-minute run can't be posted 30+ times a minute
   app.use('/api', routes);
   app.use('/api', notFound);
 

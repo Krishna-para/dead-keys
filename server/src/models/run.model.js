@@ -26,14 +26,29 @@ export function runModel(db) {
            MAX(wpm)                                              AS wpm
     FROM runs WHERE player_id = ? GROUP BY mode`);
 
-  // Best run per player (SQLite returns the row that holds MAX(score)).
-  const board = db.prepare(`
-    SELECT p.id AS playerId, p.name, MAX(r.score) AS score, r.level, r.wpm, r.accuracy
-    FROM runs r JOIN players p ON p.id = r.player_id
-    WHERE r.mode = ?
-    GROUP BY r.player_id
-    ORDER BY score DESC
-    LIMIT ?`);
+  // Leaderboard of one mode, every player ranked:
+  //   1. highest level cleared in this mode (the player's real progress, not the level of one run),
+  //   2. best WPM in this mode (runs with 90%+ accuracy count before sloppier ones),
+  //   3. the accuracy of that best run.
+  // Runs with fewer than 20 correct characters are too short to count for WPM.
+  const ranking = db.prepare(`
+    WITH per AS (
+      SELECT player_id,
+             COALESCE(MAX(CASE WHEN cleared = 1 THEN level END), 0) AS level,
+             COUNT(*)                                              AS runs
+      FROM runs WHERE mode = @mode GROUP BY player_id
+    ),
+    best AS (
+      SELECT player_id, wpm, accuracy,
+             ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY (accuracy >= 90) DESC, wpm DESC, accuracy DESC, id) AS rn
+      FROM runs WHERE mode = @mode AND correct >= 20
+    )
+    SELECT p.id AS playerId, p.name, per.level, per.runs,
+           COALESCE(b.wpm, 0) AS wpm, COALESCE(b.accuracy, 0) AS accuracy
+    FROM per
+    JOIN players p ON p.id = per.player_id
+    LEFT JOIN best b ON b.player_id = per.player_id AND b.rn = 1
+    ORDER BY per.level DESC, wpm DESC, accuracy DESC, p.id`);
 
   const removeAll = db.prepare('DELETE FROM runs WHERE player_id = ?');
 
@@ -42,7 +57,7 @@ export function runModel(db) {
     recent: (playerId, limit = 30) => recent.all(playerId, limit).map((r) => ({ ...r, cleared: !!r.cleared })),
     totals: (playerId) => totals.get(playerId),
     byMode: (playerId) => byMode.all(playerId),
-    leaderboard: (mode, limit = 20) => board.all(mode, limit),
+    ranking: (mode) => ranking.all({ mode }),
     removeAll: (playerId) => removeAll.run(playerId),
   };
 }

@@ -135,14 +135,15 @@ test('invalid runs are rejected', async () => {
   }
 });
 
-test('leaderboard shows the best run per player and marks you', async () => {
+test('leaderboard lists players with their level and marks you', async () => {
   await call('/runs', { method: 'POST', body: goodRun({ score: 9000 }), player: OTHER });
-  const { rows } = await (await call('/leaderboard?mode=sentences')).json();
+  const { rows, total, you } = await (await call('/leaderboard?mode=sentences')).json();
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].score, 9000);
-  assert.equal(rows[0].isYou, false);
-  assert.equal(rows[1].isYou, true);
-  assert.equal(rows[0].playerId, undefined); // never leak ids
+  assert.equal(total, 2);
+  assert.ok(rows.every((r) => 'level' in r && 'wpm' in r && 'accuracy' in r));
+  assert.equal(rows.filter((r) => r.isYou).length, 1);
+  assert.equal(you.isYou, true);
+  assert.ok(rows.every((r) => r.playerId === undefined)); // never leak ids
   assert.equal((await call('/leaderboard?mode=bogus')).status, 400);
 });
 
