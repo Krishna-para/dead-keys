@@ -3,6 +3,7 @@ import { describeDatabase, openDatabase } from './db/database.js';
 import { importFromSqlite } from './db/importSqlite.js';
 import { createApp } from './app.js';
 import { attachRace } from './race/raceServer.js';
+import { attachLive, raceFeedLine } from './live/liveServer.js';
 
 const where = env.databaseUrl ? { url: env.databaseUrl } : { dataDir: env.pgliteDir };
 if (!env.databaseUrl && env.nodeEnv === 'production') {
@@ -24,10 +25,14 @@ const app = createApp({ db, clientDist: env.clientDist, trustProxy: env.trustPro
 const server = app.listen(env.port, () => {
   console.log(`Dead Keys server listening on http://localhost:${env.port} (${env.nodeEnv})`);
 });
-const race = attachRace(server); // multiplayer races (Socket.io) share the same port
+// multiplayer races and live features (who's online, challenges, activity feed) share one Socket.io server on the same port
+let live;
+const race = attachRace(server, { onEvent: (kind, e) => live?.pushFeed(raceFeedLine(kind, e)) });
+live = attachLive({ race, db, events: app.locals.events });
 
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`);
+  live.close();
   race.close();
   server.close(async () => {
     await db.close().catch(() => {});

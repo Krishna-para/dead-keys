@@ -10,6 +10,7 @@ import { getSpeed } from '../data/options.js';
 import { useGameLoop } from '../hooks/useGameLoop.js';
 import { useProgress } from '../hooks/useProgress.js';
 import { useSettings } from '../hooks/useSettings.js';
+import { useLiveActivity } from '../context/LiveContext.jsx';
 
 export default function GamePage() {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export default function GamePage() {
 
   const level = Math.min(settings.levels?.[mode] || unlocked, unlocked);
   const L = getLevel(level, mode);
+  useLiveActivity({ state: 'solo', mode, level }); // shows as "Playing solo" in the online list
 
   // the engine reads a snapshot of these when a run starts
   const latest = useRef({});

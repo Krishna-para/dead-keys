@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { LiveCount } from '../components/Live.jsx';
+import { useLive } from '../context/LiveContext.jsx';
 import { MAX_LEVEL, getLevel } from '../data/levels.js';
 import { CONTENTS } from '../data/options.js';
 import { useProgress } from '../hooks/useProgress.js';
@@ -8,6 +10,7 @@ import { showKey, weakestKeys } from '../game/keyStats.js';
 const ITEMS = [
   { to: '/setup', label: 'Play' },
   { to: '/race', label: 'Race a friend' },
+  { to: '/online', label: 'Online' },
   { to: '/setup', label: 'Levels' },
   { to: '/loadout', label: 'Loadout' },
   { to: '/stats', label: 'Stats' },
@@ -17,7 +20,8 @@ const ITEMS = [
 ];
 
 export default function MenuPage() {
-  const { progress, unlocked, cleared, mode, online } = useProgress(); // the mode picked in Setup
+  const { progress, unlocked, cleared, mode } = useProgress(); // the mode picked in Setup
+  const { summary } = useLive();
   const nav = useRef(null);
   const t = progress.totals;
   const current = getLevel(unlocked, mode);
@@ -55,7 +59,7 @@ export default function MenuPage() {
           <span>BEST <b>{Math.round(t.bestWpm)} WPM</b></span>
           <span>ACC <b>{t.bestAccuracy ? `${Math.round(t.bestAccuracy)}%` : '—'}</b></span>
           <span>{modeLabel.toUpperCase()} <b>{cleared} / {MAX_LEVEL}</b></span>
-          <span className={online ? 'accent' : 'offline-note'}>● {online ? 'SERVER ONLINE' : 'OFFLINE · SAVED LOCALLY'}</span>
+          <LiveCount />
         </div>
       </div>
 
@@ -68,6 +72,7 @@ export default function MenuPage() {
               <span className="tick" />
               {it.label}
               {i === 0 && <span className="sub">{modeLabel.toUpperCase()} · LEVEL {unlocked} · {current.wpm} WPM</span>}
+              {it.to === '/online' && summary && <span className="sub"><i className="live-dot" /> {summary.online} PLAYING NOW</span>}
             </Link>
           ))}
         </nav>

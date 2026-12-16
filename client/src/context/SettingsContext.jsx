@@ -16,6 +16,10 @@ export const DEFAULT_SETTINGS = {
   sound: true,
   sfxVolume: 0.8,
   ambienceVolume: 0.5,
+  // online: everything on by default, each can be turned off in Settings
+  showOnline: true, // appear in the "Online now" list (you are still counted)
+  allowChallenges: true, // other players can challenge you to a race
+  showInFeed: true, // your level clears and personal bests appear in the activity feed
 };
 
 function load() {

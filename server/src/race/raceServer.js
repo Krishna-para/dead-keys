@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { Server } from 'socket.io';
 import { isValidPlayerId } from '../utils/validators.js';
+import { MAX_LEVEL, MODES } from '../../../shared/levels.js';
 import {
   COUNTDOWN_MS,
   MAX_PLAYERS,
@@ -39,7 +40,7 @@ function cleanStats(s = {}) {
   };
 }
 
-function cleanName(name) {
+export function cleanName(name) {
   const s = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20) : '';
   return s || 'Ninja';
 }
@@ -48,7 +49,7 @@ function cleanName(name) {
  * Attaches the race server to an http server.
  * Returns { io, rooms, close } (rooms is exposed for tests).
  */
-export function attachRace(httpServer, { timers = { setTimeout, clearTimeout } } = {}) {
+export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, onEvent = () => {} } = {}) {
   const io = new Server(httpServer, {
     serveClient: false,
     maxHttpBufferSize: 10_000, // race messages are tiny
@@ -70,6 +71,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout } }
     return {
       code: room.code,
       hostId: room.hostId,
+      public: room.public, // listed in "Open races" for anyone to join
       state: room.state, // 'lobby' | 'countdown' | 'racing'
       settings: room.settings,
       raceId: room.raceId,
@@ -157,6 +159,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout } }
       p.left = false;
       p.gaveUp = false;
     }
+    onEvent('race-start', { players: room.players.size, settings: room.settings });
     io.to(room.code).emit('race:start', {
       raceId: room.raceId,
       seed: room.seed,
@@ -199,15 +202,82 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout } }
       p.racing = false;
       if (p.left) room.players.delete(p.id);
     }
+    const winner = room.lastResults.ranking[0];
+    if (winner?.result && racers.length > 1) {
+      onEvent('race-end', { winner: winner.name, wpm: winner.result.wpm, players: racers.length, settings: room.settings });
+    }
     io.to(room.code).emit('race:results', room.lastResults);
     broadcast(room);
   }
 
+  // ---------- rooms anyone can find ----------
+  function openRoom(socket, settings, isPublic) {
+    leaveCurrentRoom(socket);
+    if (rooms.size >= MAX_ROOMS) return null;
+    const pid = socket.data.playerId;
+    const room = {
+      code: newCode(),
+      hostId: pid,
+      public: isPublic,
+      state: 'lobby',
+      settings: cleanRaceSettings(settings),
+      raceId: 0,
+      seed: null,
+      players: new Map(),
+      lastResults: null,
+      timers: {},
+    };
+    room.players.set(pid, { id: pid, name: socket.data.name, slot: 0, socketId: socket.id, connected: true, racing: false, result: null, progress: null });
+    rooms.set(room.code, room);
+    socket.join(room.code);
+    socket.data.code = room.code;
+    return room;
+  }
+
+  /** Public rooms waiting in the lobby with a free place, newest first. */
+  function openRooms() {
+    return [...rooms.values()]
+      .filter((r) => r.public && r.state === 'lobby' && r.players.size < MAX_PLAYERS && [...r.players.values()].some((p) => p.connected))
+      .map((r) => ({
+        code: r.code,
+        host: r.players.get(r.hostId)?.name || 'Ninja',
+        players: r.players.size,
+        settings: r.settings,
+      }))
+      .reverse();
+  }
+
+  /** A private room for an accepted challenge, with both players already in it (the challenger hosts). */
+  function challengeRoom(hostSocket, guestSocket, settings) {
+    const room = openRoom(hostSocket, settings, false);
+    if (!room) return null;
+    leaveCurrentRoom(guestSocket);
+    const gid = guestSocket.data.playerId;
+    room.players.set(gid, { id: gid, name: guestSocket.data.name, slot: 1, socketId: guestSocket.id, connected: true, racing: false, result: null, progress: null });
+    guestSocket.join(room.code);
+    guestSocket.data.code = room.code;
+    broadcast(room);
+    return room;
+  }
+
+  /** How many rooms are open and running, for the live counter. */
+  function roomCounts() {
+    let open = 0;
+    let running = 0;
+    for (const r of rooms.values()) {
+      if (r.state !== 'lobby') running++;
+      else if (r.public && r.players.size < MAX_PLAYERS) open++;
+    }
+    return { open, running };
+  }
+
   // ---------- connections ----------
   io.use((socket, next) => {
-    const { playerId, name } = socket.handshake.auth || {};
+    const { playerId, personId, name } = socket.handshake.auth || {};
     if (!isValidPlayerId(playerId)) return next(new Error('invalid player'));
-    socket.data.playerId = playerId;
+    socket.data.playerId = playerId; // this tab's racing identity (each tab races as its own player)
+    // the person behind the tab (their saved-progress ID): two tabs of one person count once as "online"
+    socket.data.personId = isValidPlayerId(personId) ? personId : playerId;
     socket.data.name = cleanName(name);
     socket.data.code = null;
     next();
@@ -220,24 +290,32 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout } }
     const me = () => myRoom()?.players.get(pid);
 
     socket.on('room:create', (settings, ack) => {
-      leaveCurrentRoom(socket);
-      if (rooms.size >= MAX_ROOMS) return reply(ack, { ok: false, error: 'The server is busy. Try again in a minute.' });
-      const room = {
-        code: newCode(),
-        hostId: pid,
-        state: 'lobby',
-        settings: cleanRaceSettings(settings),
-        raceId: 0,
-        seed: null,
-        players: new Map(),
-        lastResults: null,
-        timers: {},
-      };
-      room.players.set(pid, { id: pid, name: socket.data.name, slot: 0, socketId: socket.id, connected: true, racing: false, result: null, progress: null });
-      rooms.set(room.code, room);
-      socket.join(room.code);
-      socket.data.code = room.code;
+      const room = openRoom(socket, settings, settings?.public !== false);
+      if (!room) return reply(ack, { ok: false, error: 'The server is busy. Try again in a minute.' });
       reply(ack, { ok: true, room: publicRoom(room) });
+    });
+
+    // host only: show the room in "Open races" (public) or keep it to invited players (private)
+    socket.on('room:public', (body) => {
+      const room = myRoom();
+      if (!room || room.hostId !== pid || room.state !== 'lobby') return;
+      room.public = !!body?.public;
+      broadcast(room);
+    });
+
+    socket.on('room:list', (_body, ack) => reply(ack, { ok: true, rooms: openRooms() }));
+
+    // Quick match: the open race closest to your level in your mode, or a new public room others can find
+    socket.on('race:quick', (body, ack) => {
+      const mode = MODES.includes(body?.mode) ? body.mode : 'words';
+      const level = Math.min(Math.max(Math.round(Number(body?.level)) || 1, 1), MAX_LEVEL);
+      const best = openRooms()
+        .filter((r) => r.settings.content === mode)
+        .sort((a, b) => Math.abs(a.settings.level - level) - Math.abs(b.settings.level - level) || b.players - a.players)[0];
+      if (best) return reply(ack, { ok: true, code: best.code, created: false });
+      const room = openRoom(socket, { content: mode, level, duration: 60 }, true);
+      if (!room) return reply(ack, { ok: false, error: 'The server is busy. Try again in a minute.' });
+      reply(ack, { ok: true, code: room.code, created: true, room: publicRoom(room) });
     });
 
     socket.on('room:join', (body, ack) => {
@@ -347,6 +425,9 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout } }
   return {
     io,
     rooms,
+    openRooms,
+    roomCounts,
+    challengeRoom,
     close: () => {
       for (const room of rooms.values()) deleteRoom(room);
       io.close();

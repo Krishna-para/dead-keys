@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import PageHead from '../components/PageHead.jsx';
 import HUD from '../components/HUD.jsx';
 import Banner from '../components/Banner.jsx';
@@ -14,7 +14,8 @@ import { useGameLoop } from '../hooks/useGameLoop.js';
 import { useProgress } from '../hooks/useProgress.js';
 import { useRace } from '../hooks/useRace.js';
 import { useSettings } from '../hooks/useSettings.js';
-import { getRaceName, inviteLink, setRaceName } from '../services/race.js';
+import { inviteLink, setRaceName } from '../services/race.js';
+import { useLive, useLiveActivity } from '../context/LiveContext.jsx';
 import {
   DEFAULT_RACE_SETTINGS, DURATIONS, MAX_PLAYERS, MIN_ACCURACY, MIN_PLAYERS, RACE_CHARACTER, RACE_WEAPON,
 } from '../../../shared/race.js';
@@ -26,8 +27,7 @@ const modeLabel = (m) => CONTENTS.find((c) => c.value === m)?.label || m;
 export default function RacePage() {
   const { code: codeInUrl } = useParams();
   const navigate = useNavigate();
-  const { progress } = useProgress();
-  const [name, setName] = useState(() => getRaceName(progress.player?.name));
+  const { name, setName } = useLive();
   const race = useRace(name);
   const { status, room, results } = race;
   const [started, setStarted] = useState(false); // countdown over, game running
@@ -46,6 +46,10 @@ export default function RacePage() {
   }, [room, codeInUrl, navigate]);
 
   useEffect(() => setStarted(false), [race.race?.raceId]);
+
+  // what the online list shows for you: racing, waiting in a lobby, or nothing special (the race hub counts as the menu)
+  const rs = race.race?.settings;
+  useLiveActivity(rs ? { state: 'race', mode: rs.content, level: rs.level } : room ? { state: 'lobby' } : null);
 
   if (race.race && started) return <RaceGame race={race} />;
 
@@ -67,54 +71,98 @@ export default function RacePage() {
   );
 }
 
-// ---------- before joining a room ----------
+// ---------- before joining a room: the race hub ----------
 function Entry({ race, name, setName, codeInUrl }) {
+  const { unlocked, mode } = useProgress();
   const [code, setCode] = useState(codeInUrl || '');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [open, setOpen] = useState(null);
   const online = race.status === 'online';
+  const { listRooms } = race;
+
+  // the open (public) races, refreshed every few seconds
+  useEffect(() => {
+    if (!online) return undefined;
+    let alive = true;
+    const load = async () => {
+      const res = await listRooms();
+      if (alive && res.ok) setOpen(res.rooms);
+    };
+    load();
+    const t = setInterval(load, 4000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [online, listRooms]);
 
   const saveName = (v) => {
     setName(v);
     setRaceName(v.trim());
   };
-  const run = async (fn) => {
-    setBusy(true);
+  const run = async (what, fn) => {
+    setBusy(what);
     setError('');
     const res = await fn();
-    setBusy(false);
+    setBusy('');
     if (!res.ok) setError(res.error);
   };
+  const can = online && !busy && name.trim();
 
   return (
-    <div className="race-entry">
-      <div className="panel">
-        <label className="label" htmlFor="race-name">Your name in races</label>
-        <input id="race-name" className="input" value={name} maxLength={20} onChange={(e) => saveName(e.target.value)} style={{ width: '100%', marginTop: 10 }} />
-        <p className="muted" style={{ marginTop: 14, fontSize: 14, lineHeight: 1.55 }}>
-          Race up to {MAX_PLAYERS - 1} friends live. Everyone gets the same zombies and words, races as the same character, and sees the
-          others' speed as they type.
-        </p>
-      </div>
+    <div className="race-hub">
+      <label className="hub-name">
+        <span className="label">Racing as</span>
+        <input className="input" value={name} maxLength={20} aria-label="Your name in races" onChange={(e) => saveName(e.target.value)} />
+      </label>
 
-      <div className="panel">
-        <div className="label">Create a room</div>
-        <p className="muted" style={{ margin: '10px 0 16px', fontSize: 14 }}>You become the host: you pick the mode, level and length, then share the link.</p>
-        <button type="button" className="btn primary big" disabled={!online || busy || !name.trim()} onClick={() => run(() => race.create(DEFAULT_RACE_SETTINGS))}>
-          Create room
-        </button>
-      </div>
+      <div className="hub-choices">
+        <section className="rl-card hub-choice">
+          <div className="hub-title">Quick match</div>
+          <p className="muted">Race anyone who's online. We put you in an open race near your level ({modeLabel(mode)}, level {unlocked}), or open a new one.</p>
+          <button type="button" className="btn primary big" disabled={!can} onClick={() => run('quick', () => race.quick(mode, unlocked))}>
+            {busy === 'quick' ? 'Finding a race…' : 'Quick match'}
+          </button>
+        </section>
 
-      <div className="panel">
-        <div className="label">Join with a code</div>
-        <p className="muted" style={{ margin: '10px 0 16px', fontSize: 14 }}>Or just open the invite link your friend sent you.</p>
-        <form className="field" onSubmit={(e) => { e.preventDefault(); run(() => race.join(code)); }}>
-          <input className="input race-code-input" value={code} maxLength={6} placeholder="ABC234" aria-label="Room code"
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-          <button type="submit" className="btn" disabled={!online || busy || code.length !== 6 || !name.trim()}>Join</button>
-        </form>
+        <section className="rl-card hub-choice">
+          <div className="hub-title">Play with friends</div>
+          <p className="muted">Create a room and send your friends the link, or type the code a friend sent you. Up to {MAX_PLAYERS} racers.</p>
+          <div className="hub-row">
+            <button type="button" className="btn big" disabled={!can} onClick={() => run('create', () => race.create(DEFAULT_RACE_SETTINGS))}>Create room</button>
+            <form className="field" onSubmit={(e) => { e.preventDefault(); run('join', () => race.join(code)); }}>
+              <input className="input race-code-input" value={code} maxLength={6} placeholder="CODE" aria-label="Room code"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+              <button type="submit" className="btn big" disabled={!can || code.length !== 6}>Join</button>
+            </form>
+          </div>
+        </section>
       </div>
       {error && <div className="race-warn" role="alert">{error}</div>}
+
+      <section className="rl-card open-card">
+        <div className="rl-head">
+          <span className="label">Open races{open?.length ? ` · ${open.length}` : ''}</span>
+          <Link to="/online" className="link">Race someone in particular? See who's online →</Link>
+        </div>
+        {!open || open.length === 0 ? (
+          <p className="muted open-empty">{open ? 'No open races right now. Press Quick match and others can join you.' : 'Loading…'}</p>
+        ) : (
+          <ul className="open-list">
+            {open.map((r) => (
+              <li key={r.code} className="open-row">
+                <div className="open-text">
+                  <div className="open-host">{r.host}'s race</div>
+                  <div className="open-meta">{modeLabel(r.settings.content)} · level {r.settings.level} · {LENGTH_LABEL[r.settings.duration]}</div>
+                </div>
+                <span className="open-seats">{r.players} / {MAX_PLAYERS}</span>
+                <button type="button" className="btn mini" disabled={!can} onClick={() => run('join', () => race.join(r.code))}>Join</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -179,6 +227,19 @@ function Lobby({ race, onLeave }) {
           <div className="rl-actions">
             <button type="button" className="btn" onClick={copy}>{copied ? 'Link copied ✓' : 'Copy invite link'}</button>
             <button type="button" className="btn" onClick={share}>Share</button>
+          </div>
+          <div className="rl-head" style={{ marginTop: 14, marginBottom: 0 }}>
+            <span className="muted" style={{ fontSize: 13 }}>
+              {room.public ? 'Public: anyone can find this room in Open races.' : 'Private: only people with the code or link can join.'}
+            </span>
+            {isHost && !running ? (
+              <div className="vis-chips" role="group" aria-label="Who can join">
+                <button type="button" className={`chip ${room.public ? 'on' : ''}`} aria-pressed={room.public} onClick={() => race.setPublic(true)}>Public</button>
+                <button type="button" className={`chip ${!room.public ? 'on' : ''}`} aria-pressed={!room.public} onClick={() => race.setPublic(false)}>Private</button>
+              </div>
+            ) : (
+              <span className="label">{room.public ? 'Public' : 'Private'}</span>
+            )}
           </div>
         </section>
 
