@@ -37,5 +37,6 @@ export function useGameLoop({ canvasRef, runId, getConfig, onGameOver }) {
     paused,
     resume: () => gameRef.current?.resume(),
     pause: () => gameRef.current?.pause(),
+    game: gameRef,
   };
 }

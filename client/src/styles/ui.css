@@ -62,7 +62,7 @@
 .menu-title { margin: 10px 0 30px; font-family: var(--head); font-weight: 700; font-size: 64px; line-height: 0.95; letter-spacing: 0.02em; text-transform: uppercase; }
 .menu-nav { display: flex; flex-direction: column; gap: 2px; }
 .menu-item {
-  display: flex; align-items: center; gap: 16px; padding: 9px 0; font-family: var(--head); font-weight: var(--head-weight);
+  display: flex; align-items: center; gap: 16px; padding: 6px 0; font-family: var(--head); font-weight: var(--head-weight);
   font-size: 21px; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; outline: none;
 }
 .menu-item .tick { width: 28px; height: 2px; background: transparent; transition: background 0.15s, width 0.15s; }

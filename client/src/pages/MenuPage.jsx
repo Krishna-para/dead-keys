@@ -7,6 +7,7 @@ import { showKey, weakestKeys } from '../game/keyStats.js';
 
 const ITEMS = [
   { to: '/setup', label: 'Play' },
+  { to: '/race', label: 'Race a friend' },
   { to: '/setup', label: 'Levels' },
   { to: '/loadout', label: 'Loadout' },
   { to: '/stats', label: 'Stats' },
