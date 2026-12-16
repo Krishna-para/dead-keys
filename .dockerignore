@@ -1,6 +1,7 @@
 **/node_modules
 client/dist
 server/data/*.db*
+server/data/pglite
 .git
 .vscode
 .env

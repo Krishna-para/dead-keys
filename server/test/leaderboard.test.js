@@ -1,12 +1,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDb } from '../src/config/db.js';
+import { testDatabase } from './testDb.js';
 import { createApp } from '../src/app.js';
 
 // A separate app with its own empty database and small rate limits.
 let server;
 let base;
 let app;
+let db;
 
 const id = (n) => `board-player-${String(n).padStart(12, '0')}`;
 const call = (p, { method = 'GET', body, player, ip } = {}) =>
@@ -26,11 +27,15 @@ const run = (over = {}) => ({
 });
 
 before(async () => {
-  app = createApp({ db: openDb(':memory:'), clientDist: null, trustProxy: 1, limits: { perPlayer: 40, runsPerPlayer: 12, perAddress: 60 } });
+  db = await testDatabase();
+  app = createApp({ db, clientDist: null, trustProxy: 1, limits: { perPlayer: 40, runsPerPlayer: 12, perAddress: 60 } });
   await new Promise((r) => (server = app.listen(0, r)));
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
-after(() => server.close());
+after(async () => {
+  await new Promise((r) => server.close(r));
+  await db.close();
+});
 
 const fresh = () => app.locals.leaderboardCache?.clear();
 

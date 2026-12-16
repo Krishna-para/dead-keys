@@ -4,12 +4,14 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LEVELS_VERSION, openDb } from '../src/config/db.js';
+import { LEVELS_VERSION, openSqlite } from '../src/db/legacySqlite.js';
+import { testDatabase } from './testDb.js';
 import { convertOldLevel, isCleared, levelName, targetWpm } from '../src/utils/levels.js';
 import { createApp } from '../src/app.js';
 
 let server;
 let base;
+let db;
 const PLAYER = 'test-player-aaaaaaaaaaaa';
 const OTHER = 'other-player-bbbbbbbbbbbb';
 
@@ -38,14 +40,18 @@ const goodRun = (over = {}) => ({
 });
 
 before(async () => {
-  const app = createApp({ db: openDb(':memory:'), clientDist: null });
+  db = await testDatabase(); // Postgres: PGlite in memory, or a real server with TEST_DATABASE_URL
+  const app = createApp({ db, clientDist: null });
   await new Promise((resolve) => {
     server = app.listen(0, resolve);
   });
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
 
-after(() => server.close());
+after(async () => {
+  await new Promise((r) => server.close(r));
+  await db.close();
+});
 
 test('health check works without a player id', async () => {
   const res = await call('/health', { player: null });
@@ -173,7 +179,7 @@ test('unknown api routes return JSON 404 and bad JSON returns 400', async () => 
   assert.equal(bad.status, 400);
 });
 
-test('a database from version 1 is upgraded automatically', () => {
+test('an old SQLite file from version 1 is upgraded before it is copied', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tn-')), 'old.db');
   const old = new Database(file);
   old.exec(`CREATE TABLE runs (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, mode TEXT NOT NULL,
@@ -185,7 +191,7 @@ test('a database from version 1 is upgraded automatically', () => {
   old.exec(`INSERT INTO runs (player_id, mode, difficulty, score, wave, wpm, accuracy, max_combo, kills, duration, correct, wrong, created_at)
             VALUES ('${PLAYER}', 'home', 'normal', 500, 3, 30, 95, 10, 5, 60, 200, 5, 1)`);
   old.close();
-  const db = openDb(file);
+  const db = openSqlite(file);
   const cols = db.prepare('PRAGMA table_info(runs)').all().map((c) => c.name);
   for (const c of ['session', 'level', 'cleared']) assert.ok(cols.includes(c), c);
   assert.ok(!cols.includes('difficulty'));
@@ -198,7 +204,7 @@ test('a database from version 1 is upgraded automatically', () => {
   db.close();
 });
 
-test('old 10-level progress converts to the 28-level path once, by WPM', () => {
+test('old SQLite progress converts to the 28-level path once, by WPM', () => {
   // old targets: 20 25 30 35 40 50 60 70 85 100
   assert.equal(convertOldLevel(1, 'words'), 1); // 20 -> level 1 (20)
   assert.equal(convertOldLevel(5, 'words'), 7); // 40 -> level 7 (38)
@@ -206,7 +212,7 @@ test('old 10-level progress converts to the 28-level path once, by WPM', () => {
   assert.equal(convertOldLevel(5, 'code'), 13); // 40 -> code level 13 (39)
 
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tn-')), 'levels.db');
-  let db = openDb(file);
+  let db = openSqlite(file);
   db.pragma('user_version = 0'); // pretend this database was saved by the old server
   db.prepare(`INSERT INTO players VALUES (?, 'Old', 1)`).run(PLAYER);
   const add = db.prepare(`INSERT INTO runs (player_id, mode, session, level, cleared, score, wpm, accuracy, max_combo, kills, duration, correct, wrong, created_at)
@@ -216,7 +222,7 @@ test('old 10-level progress converts to the 28-level path once, by WPM', () => {
   add.run(PLAYER, 'sentences', 6, 0);
   db.close();
 
-  db = openDb(file);
+  db = openSqlite(file);
   const rows = db.prepare('SELECT mode, level, cleared FROM runs ORDER BY id').all().map((r) => ({ ...r }));
   assert.deepEqual(rows, [
     { mode: 'words', level: 7, cleared: 1 },
@@ -227,7 +233,7 @@ test('old 10-level progress converts to the 28-level path once, by WPM', () => {
   db.close();
 
   // opening it again does not convert a second time
-  db = openDb(file);
+  db = openSqlite(file);
   assert.equal(db.prepare(`SELECT level FROM runs WHERE mode = 'words'`).get().level, 7);
   db.close();
 });

@@ -1,3 +1,6 @@
+// The game's first database: one SQLite file. The live game now uses Postgres (see db/database.js).
+// This file is kept for one job: opening an old SQLite file, bringing it up to date (versions 1 and 2),
+// so db/importSqlite.js can copy everything into Postgres once.
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -89,8 +92,8 @@ function adoptOldDatabase(file) {
   console.log(`Moved ${old} to ${file}`);
 }
 
-/** Opens (and creates, if needed) the SQLite database. Use ':memory:' for tests. */
-export function openDb(file) {
+/** Opens (and creates, if needed) an SQLite database, upgraded to the latest layout. Use ':memory:' for tests. */
+export function openSqlite(file) {
   if (file !== ':memory:') {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     adoptOldDatabase(file);
