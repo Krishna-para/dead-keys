@@ -100,6 +100,8 @@ export function openDb(file) {
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   migrate(db);
+  // created after the upgrade, because very old databases get the "cleared" column there
+  db.exec('CREATE INDEX IF NOT EXISTS idx_runs_mode_player ON runs(mode, player_id, cleared, level)');
   convertLevels(db);
   return db;
 }

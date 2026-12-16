@@ -4,7 +4,7 @@ import { createApp } from './app.js';
 import { attachRace } from './race/raceServer.js';
 
 const db = openDb(env.dbPath);
-const app = createApp({ db, clientDist: env.clientDist });
+const app = createApp({ db, clientDist: env.clientDist, trustProxy: env.trustProxy });
 
 const server = app.listen(env.port, () => {
   console.log(`Dead Keys server listening on http://localhost:${env.port} (${env.nodeEnv})`);

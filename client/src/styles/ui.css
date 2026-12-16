@@ -151,3 +151,6 @@
 .howto li { display: grid; grid-template-columns: 40px 1fr; }
 .howto .n { font-family: var(--mono); color: var(--accent); }
 kbd { font-family: var(--mono); font-size: 13px; padding: 1px 6px; border: 1px solid var(--line-strong); }
+.lb .lb-lvl { color: var(--muted); }
+.lb tr.gap td { text-align: center; color: var(--dim); letter-spacing: 0.4em; border: none; }
+.lb-foot { margin-top: 10px; font-size: 11px; letter-spacing: 0.14em; color: var(--dim); text-align: right; }
