@@ -59,6 +59,13 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - A versus countdown before the race and a **podium** with the full ranking after it.
 - Ranking: reaching the end first, then 90%+ accuracy, then the highest WPM. Races don't count toward levels or the leaderboard.
 
+**Live**
+- **Playing now:** the menu shows how many people are online right now, in one line.
+- **Online page:** the numbers (playing now, racing, solo, today's peak), who is online and what they're doing (in the menu, playing solo, in a race lobby, racing), with a **Challenge** button. A challenge pops up for the other player for 15 seconds; accepting puts you both in a private room. Nobody is interrupted during a game.
+- **Live activity** on the same page: level clears, new ranks, personal bests and race wins as they happen.
+- **Open races and Quick match:** public rooms are listed on the race page; Quick match joins the one nearest your level, or opens one.
+- Privacy switches in Settings: hide from the online list, turn challenges off, keep out of the feed. Other players only ever see your callsign.
+
 **Training**
 - **28-level path** per mode, 3 WPM apart: 20 WPM (Recruit I) to 101 WPM (Grandmaster IV). Code targets are 70% of that (14 to 71 WPM).
 - Each mode (Words, Sentences, Quotes, Code) has its **own progress**; characters and weapons unlock with your best level in any mode.
@@ -149,13 +156,23 @@ Races use **Socket.io** on the same port as the API. No game runs on the server:
 
 Rooms live in memory, which suits a single server; a redeploy ends running races. Each browser tab races as its own player, so a race can be tested in two tabs. A player who reloads mid-race rejoins the room and sits that race out.
 
+### Live features
+
+`server/src/live/liveServer.js` shares the same Socket.io connection, which the client opens once for the whole app (`client/src/context/LiveContext.jsx`).
+
+- Each page reports what you're doing (`live:status`: menu, solo, lobby, race; a tab hidden for 30 s or idle for 5 min is *away*). Two tabs of one player count once.
+- The server sends counts to everyone at most every 3 s (`live:summary`). The day's peak is stored in the `meta` table so a restart keeps it.
+- The online list is sent only when asked (`live:who`, top 30). Players appear by callsign and a random handle; their player ID (which saves runs) never leaves the server.
+- Challenges (`live:challenge` / `live:answer`): one every 20 s per player, one waiting per target, gone after 15 s, refused while the target is in a game.
+- The feed takes saved runs (an `EventEmitter` on the Express app) and race starts/wins, lets out at most one line every 1.5 s and one per player every 30 s, and replays the last 12 to new arrivals.
+
 ## Tech stack
 
 | Layer | Tools |
 |---|---|
 | Frontend | React 19, React Router, Vite, Canvas 2D, Web Audio API, self-hosted fonts (Fontsource) |
 | Backend | Node.js 22, Express 5, Socket.io, PostgreSQL (`pg`, Neon in production, PGlite locally), Helmet, express-rate-limit |
-| Testing | Node's built-in test runner (API tests on an in-memory database) |
+| Testing | Node's built-in test runner (API tests on an in-memory database, live features with real Socket.io clients) |
 | DevOps | Docker (multi-stage), Docker Compose, Railway (volume + health check), npm workspaces |
 
 ## Getting started

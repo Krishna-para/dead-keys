@@ -87,12 +87,11 @@ export function useRace(name) {
     };
   }, [socket, afterJoin]);
 
-  // leaving the race page leaves the room
+  // leaving the race page leaves the room (the connection stays open for the rest of the app)
   useEffect(
     () => () => {
       if (codeRef.current) socket.emit('room:leave');
       codeRef.current = null;
-      socket.disconnect();
     },
     [socket],
   );
@@ -111,6 +110,17 @@ export function useRace(name) {
   );
 
   const create = useCallback(async (settings) => enter(await ask(socket, 'room:create', settings)), [socket, enter]);
+  /** Joins the open race nearest your level, or opens a new public one. */
+  const quick = useCallback(
+    async (mode, level) => {
+      const res = await ask(socket, 'race:quick', { mode, level });
+      if (!res.ok) return res;
+      return res.created ? enter(res) : enter(await ask(socket, 'room:join', { code: res.code }));
+    },
+    [socket, enter],
+  );
+  const setPublic = useCallback((on) => socket.emit('room:public', { public: on }), [socket]);
+  const listRooms = useCallback(() => ask(socket, 'room:list', {}), [socket]);
   const join = useCallback(async (code) => enter(await ask(socket, 'room:join', { code })), [socket, enter]);
   const leave = useCallback(() => {
     socket.emit('room:leave');
@@ -131,7 +141,7 @@ export function useRace(name) {
 
   return {
     status, room, race, live, results, notice, myId: myRaceId(),
-    create, join, leave, changeSettings, start, sendProgress, finish, quit,
+    create, join, quick, setPublic, listRooms, leave, changeSettings, start, sendProgress, finish, quit,
     clearResults: () => setResults(null),
     showResults: setResults,
     setNotice,

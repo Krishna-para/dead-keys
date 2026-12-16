@@ -9,6 +9,8 @@ import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import HowToPlayPage from './pages/HowToPlayPage.jsx';
 import RacePage from './pages/RacePage.jsx';
+import OnlinePage from './pages/OnlinePage.jsx';
+import { ChallengePopup } from './components/Live.jsx';
 
 export default function App() {
   return (
@@ -19,6 +21,7 @@ export default function App() {
         <Route path="/play" element={<GamePage />} />
         <Route path="/race" element={<RacePage />} />
         <Route path="/race/:code" element={<RacePage />} />
+        <Route path="/online" element={<OnlinePage />} />
         <Route path="/loadout" element={<LoadoutPage />} />
         <Route path="/stats" element={<StatsPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
@@ -26,6 +29,7 @@ export default function App() {
         <Route path="/how-to-play" element={<HowToPlayPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <ChallengePopup />
     </Stage>
   );
 }

@@ -14,17 +14,21 @@ import '@fontsource/oswald/600.css';
 import App from './App.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { ProgressProvider } from './context/ProgressContext.jsx';
+import { LiveProvider } from './context/LiveContext.jsx';
 import './styles/theme.css';
 import './styles/ui.css';
 import './styles/hud.css';
 import './styles/race.css';
+import './styles/live.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <SettingsProvider>
         <ProgressProvider>
-          <App />
+          <LiveProvider>
+            <App />
+          </LiveProvider>
         </ProgressProvider>
       </SettingsProvider>
     </BrowserRouter>

@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
@@ -22,6 +23,7 @@ export function createApp({ db, clientDist, trustProxy = false, limits = DEFAULT
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
   app.locals.models = createModels(db);
+  app.locals.events = new EventEmitter(); // saved runs are announced here for the live activity feed
 
   app.use(
     helmet({

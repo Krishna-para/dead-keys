@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import PageHead from '../components/PageHead.jsx';
+import { Switch } from '../components/Live.jsx';
 import { ENVIRONMENTS } from '../data/options.js';
 import { Sound } from '../game/audio.js';
 import { useSettings } from '../hooks/useSettings.js';
@@ -38,6 +39,15 @@ export default function SettingsPage() {
                 </div>
               </button>
             ))}
+          </div>
+          <div className="label" style={{ marginTop: 34, marginBottom: 4 }}>Online</div>
+          <div>
+            <Switch label="Show me as online" hint="Your callsign and what you're playing appear on the Online page. You're still counted either way."
+              on={settings.showOnline} onChange={(v) => update({ showOnline: v })} />
+            <Switch label="Allow challenges" hint="Other players can invite you to a race. You can always say no."
+              on={settings.allowChallenges} onChange={(v) => update({ allowChallenges: v })} />
+            <Switch label="Show my achievements in the live feed" hint="Your level clears and new best speeds appear in Live activity on the Online page."
+              on={settings.showInFeed} onChange={(v) => update({ showInFeed: v })} />
           </div>
         </section>
 

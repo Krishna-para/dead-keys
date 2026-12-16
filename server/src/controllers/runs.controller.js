@@ -6,6 +6,7 @@ export async function createRun(req, res) {
   const models = req.app.locals.models;
   const { keys, completed, ...run } = validateRun(req.body);
   const cleared = isCleared({ ...run, completed });
+  const before = (await models.runs.byMode(req.player.id)).find((r) => r.mode === run.mode); // for the activity feed
 
   // the run and its key stats are saved together, or not at all
   await models.db.transaction(async (tx) => {
@@ -13,7 +14,18 @@ export async function createRun(req, res) {
     await models.keyStats.merge(req.player.id, keys, tx);
   });
 
-  res.status(201).json({ cleared, ...(await buildProgress(models, req.player)) });
+  const progress = await buildProgress(models, req.player);
+  res.status(201).json({ cleared, ...progress });
+
+  req.app.locals.events.emit('run', {
+    playerId: req.player.id,
+    mode: run.mode,
+    wpm: run.wpm,
+    accuracy: run.accuracy,
+    prevLevel: before?.level || 0,
+    newLevel: progress.totals.levels[run.mode] || 0,
+    prevBest: before?.wpm || 0,
+  });
 }
 
 export async function listRuns(req, res) {

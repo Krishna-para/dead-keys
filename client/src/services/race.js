@@ -1,6 +1,8 @@
-// The connection for multiplayer races (Socket.io).
+// The live connection (Socket.io): races, who's online, challenges and the activity feed.
+// One connection is shared by the whole app; it opens when the app loads.
 // In development Vite forwards /socket.io to the Express server on :4000 (see vite.config.js).
 import { io } from 'socket.io-client';
+import { getPlayerId } from './api.js';
 
 const TAB_KEY = 'tn.raceId';
 const NAME_KEY = 'tn.raceName';
@@ -48,14 +50,18 @@ export function setRaceName(name) {
 let socket = null;
 let currentName = 'Ninja';
 
-/** The shared race connection. The name is sent each time it (re)connects. */
+/**
+ * The shared connection. The name is sent each time it (re)connects.
+ * playerId is this tab's racing identity; personId is the saved-progress id, so two tabs of one person count once as online.
+ * Neither is ever shown to other players: they see a random handle.
+ */
 export function getRaceSocket(name) {
   if (name) currentName = name;
   if (!socket) {
     socket = io({
       autoConnect: false,
       transports: ['websocket', 'polling'],
-      auth: (cb) => cb({ playerId: raceId(), name: currentName }),
+      auth: (cb) => cb({ playerId: raceId(), personId: getPlayerId(), name: currentName }),
     });
   }
   return socket;
