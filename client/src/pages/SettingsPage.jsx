@@ -1,4 +1,8 @@
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
+import { useAccount } from '../context/AccountContext.jsx';
+import { toast } from '../utils.js';
 import PageHead from '../components/PageHead.jsx';
 import { Switch } from '../components/Live.jsx';
 import { ENVIRONMENTS } from '../data/options.js';
@@ -7,6 +11,7 @@ import { useSettings } from '../hooks/useSettings.js';
 
 export default function SettingsPage() {
   const { settings, update } = useSettings();
+  const { account, ready, signOut } = useAccount();
   const sound = useRef(null);
 
   useEffect(() => () => sound.current?.close(), []);
@@ -52,7 +57,24 @@ export default function SettingsPage() {
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="label">Sound</div>
+          <div className="label">Account</div>
+          {ready && (account ? (
+            <div className="acct-row">
+              <Avatar avatar={account.avatar} size={46} />
+              <div className="acct-text">
+                <b>{account.name}</b>
+                <span className="muted">{account.email ? `Signed in as ${account.email} (only you see this)` : 'Signed in with Google'}</span>
+              </div>
+              <Link to="/account" className="btn">Edit profile</Link>
+              <button type="button" className="btn ghost" onClick={async () => { await signOut(); toast('Signed out. You are playing as a guest now.'); }}>Sign out</button>
+            </div>
+          ) : (
+            <div className="acct-row">
+              <span className="muted acct-text">Playing as a guest. Sign in to keep your progress on every device and appear on the leaderboard.</span>
+              <Link to="/signin" state={{ from: '/settings' }} className="btn primary">Sign in</Link>
+            </div>
+          ))}
+          <div className="label" style={{ marginTop: 8 }}>Sound</div>
           <div className="chips">
             <button type="button" className={`chip ${settings.sound ? 'on' : ''}`} onClick={() => update({ sound: true })} aria-pressed={settings.sound}>On</button>
             <button type="button" className={`chip ${!settings.sound ? 'on' : ''}`} onClick={() => update({ sound: false })} aria-pressed={!settings.sound}>Off</button>

@@ -10,6 +10,10 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import HowToPlayPage from './pages/HowToPlayPage.jsx';
 import RacePage from './pages/RacePage.jsx';
 import OnlinePage from './pages/OnlinePage.jsx';
+import SignInPage from './pages/SignInPage.jsx';
+import WelcomePage from './pages/WelcomePage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
+import PrivacyPage from './pages/PrivacyPage.jsx';
 import { ChallengePopup } from './components/Live.jsx';
 
 export default function App() {
@@ -27,6 +31,11 @@ export default function App() {
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/how-to-play" element={<HowToPlayPage />} />
+        <Route path="/signin" element={<SignInPage />} />
+        <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/account" element={<WelcomePage edit />} />
+        <Route path="/p/:name" element={<ProfilePage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <ChallengePopup />

@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAccount } from '../context/AccountContext.jsx';
 import WpmChart from '../components/WpmChart.jsx';
 import KeyHeatmap from '../components/KeyHeatmap.jsx';
 import { CLEAR_ACCURACY, MAX_LEVEL, getLevel } from '../data/levels.js';
@@ -19,7 +21,35 @@ function tip(r) {
   return 'Great run. Try the next level, or switch on Punctuation and Capitals for a harder mix.';
 }
 
-export default function DebriefPage({ result: r, saving, cleared, onAgain, onNext, onSetup, onMenu }) {
+/** Guests who just cleared a level get a gentle "sign in" reminder, at most once a day. */
+function SaveNudge({ show }) {
+  const { account, ready, config } = useAccount();
+  const [on] = useState(() => {
+    try {
+      return localStorage.getItem('tn.nudgeDay') !== new Date().toDateString();
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (show && on && ready && !account) {
+      try {
+        localStorage.setItem('tn.nudgeDay', new Date().toDateString());
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [show, on, ready, account]);
+  if (!show || !on || !ready || account || !(config.googleClientId || config.fakeGoogle)) return null;
+  return (
+    <div className="nudge" role="note">
+      <span>💾 Nice run! Sign in so you never lose your progress.</span>
+      <Link to="/signin" className="btn primary">Sign in</Link>
+    </div>
+  );
+}
+
+export default function DebriefPage({ result: r, saving, cleared, newBadges = [], onAgain, onNext, onSetup, onMenu }) {
   const L = getLevel(r.level, r.mode);
   const failed = reasons(r);
 
@@ -64,6 +94,16 @@ export default function DebriefPage({ result: r, saving, cleared, onAgain, onNex
             {cleared && r.level === MAX_LEVEL && <span className="pill">GRANDMASTER IV · TOP LEVEL CLEARED</span>}
             {!saving && !cleared && failed.map((f) => <span key={f} className="mono bad" style={{ fontSize: 12 }}>✕ {f}</span>)}
           </div>
+          {newBadges.length > 0 && (
+            <div className="badge-pop" aria-label="New badges">
+              {newBadges.map((b, i) => (
+                <span key={b.id} className="badge-chip" style={{ animationDelay: `${0.2 + i * 0.3}s` }} title={b.hint}>
+                  <span aria-hidden="true">{b.icon}</span> New badge: {b.name}
+                </span>
+              ))}
+            </div>
+          )}
+          <SaveNudge show={!saving && cleared} />
         </div>
         <div className="grid3">
           {tiles.map(([label, value, note]) => (

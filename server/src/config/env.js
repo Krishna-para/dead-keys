@@ -29,4 +29,10 @@ export const env = {
   dbPath: process.env.DB_PATH || path.join(serverRoot, 'data', 'dead-keys.db'),
   clientDist: process.env.CLIENT_DIST || path.join(repoRoot, 'client', 'dist'),
   trustProxy: trustProxy(process.env.TRUST_PROXY),
+  // Google sign-in: the "Client ID" from Google Cloud (not a secret). Without it, sign-in is turned off.
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  // The owner's Google email: signed in with it, you can remove any uploaded profile picture.
+  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+  // For local testing without Google: FAKE_GOOGLE_SIGNIN=1 shows a test sign-in button. Never works in production.
+  fakeGoogle: process.env.FAKE_GOOGLE_SIGNIN === '1' && process.env.NODE_ENV !== 'production',
 };

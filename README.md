@@ -57,7 +57,7 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - The host picks the mode, level (1–28) and length (1, 2 or 4 minutes). Everyone races as the same character with the same weapon, against **the same zombies and words**.
 - Each racer gets their own colour. A **live race track** shows everyone's position (correct characters typed) against a target-pace line, with WPM and accuracy, while you type.
 - A versus countdown before the race and a **podium** with the full ranking after it.
-- Ranking: reaching the end first, then 90%+ accuracy, then the highest WPM. Races don't count toward levels or the leaderboard.
+- Ranking: reaching the end first, then 90%+ accuracy, then the highest WPM. Races don't count toward levels, but wins of signed-in players count on the **Race wins** board and for badges.
 
 **Live**
 - **Playing now:** the menu shows how many people are online right now, in one line.
@@ -65,6 +65,13 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - **Live activity** on the same page: level clears, new ranks, personal bests and race wins as they happen.
 - **Open races and Quick match:** public rooms are listed on the race page; Quick match joins the one nearest your level, or opens one.
 - Privacy switches in Settings: hide from the online list, turn challenges off, keep out of the feed. Other players only ever see your callsign.
+
+**Accounts and profiles**
+- **Sign in with Google**, or keep playing as a guest. The first sign-in brings everything played as a guest into the account; signing in on another device adds that device's guest runs too.
+- A short **welcome**: pick a unique **callsign** (checked while you type, while the ninja shoots a zombie for every letter), pick a **picture**, then see your progress counted up with your first badges.
+- Pictures: a **ninja in your colour** (default), your **Google photo** (only if you choose it) or an **uploaded photo**, cropped in the browser. Other players can report an uploaded photo; after 3 reports it's hidden, and the game owner can remove one.
+- **Profile page** for every signed-in player (`/p/<callsign>`), made to be shared: rank, best WPM per mode, levels, a 30-day speed chart, race record and **15 badges**.
+- Other players only ever see your callsign and picture. Your email is never shown to anyone but you. A **privacy page** (`/privacy`) explains what is stored, and **Delete my account** (Edit profile) removes everything at once.
 
 **Training**
 - **28-level path** per mode, 3 WPM apart: 20 WPM (Recruit I) to 101 WPM (Grandmaster IV). Code targets are 70% of that (14 to 71 WPM).
@@ -79,7 +86,7 @@ Typing tests are boring, and most typing games reward mashing keys. Dead Keys is
 - Two environments, **Tactical City** and **Dark Horror**, with their own colours, fonts, backgrounds and ambience.
 - Sound generated in the browser with the Web Audio API: layered gunshots, casing clinks, zombie growls and ambience. No audio files are required; real recordings can be dropped in.
 - Loadout: 4 characters with perks and 3 weapons (SMG, shuriken, kunai), unlocked by level.
-- Leaderboard per mode, **ranked by highest level cleared, then best WPM, then accuracy**, with your own rank shown even outside the top 50. Plus a stats dashboard.
+- **Leaderboard for signed-in players**, with three boards: **All time** (per mode, ranked by highest level cleared, then best WPM, then accuracy), **This week** (best WPM since Monday, resets every week) and **Race wins**. Your own rank is shown even outside the top 50. Guests see a sign-in screen instead. Plus a stats dashboard.
 - Works offline: if the server is unreachable, progress is saved in the browser.
 
 ## How it works
@@ -208,6 +215,15 @@ Open **http://localhost:4000**. The database is kept in the `dead-keys-data` vol
 | `npm test` | Server API tests |
 | `npm run docker:up` | `docker compose up --build` |
 
+### Accounts
+
+- **Sign in with Google** uses Google Identity Services. The browser gets a signed token from Google; the server checks it with Google's library (`google-auth-library`) against the `GOOGLE_CLIENT_ID` before trusting it (`server/src/auth/google.js`).
+- The server then keeps the player signed in with a random token in an **httpOnly, SameSite=Lax cookie**; the database stores only its SHA-256 hash (`server/src/auth/session.js`). Guests still use their random `X-Player-Id`.
+- A signed-in player is an ordinary player row with a Google account attached, so all existing queries keep working. Linking and merging guest progress happen in one transaction (`server/src/models/account.model.js`).
+- Callsigns are unique among signed-in players in any capitalisation (a partial unique index on `lower(name)`). A guest can't race under a signed-in player's callsign.
+- Uploaded pictures are resized to 256×256 in the browser, checked by their first bytes on the server (JPG, PNG or WebP only) and stored in Postgres.
+- Badges are worked out from the player's history after every saved run and race, and announced in the live feed.
+
 ## Deployment (Railway)
 
 1. **New Project → Deploy from GitHub repo**, then pick this repository.
@@ -216,6 +232,7 @@ Open **http://localhost:4000**. The database is kept in the `dead-keys-data` vol
 4. Optional: attach a **volume** at `/app/data` with the variable `RAILWAY_RUN_UID=0`. It is only needed if you are moving from the old SQLite version: on the first start, the server copies `/app/data/dead-keys.db` into Postgres once.
 5. Set the healthcheck path to `/api/health`.
 6. **Settings → Networking → Generate Domain**.
+7. For Google sign-in: create a **Web application** OAuth client in Google Cloud (Google Auth Platform → Clients), add your site's address (and `http://localhost` and `http://localhost:5173` for development) under **Authorized JavaScript origins**. On **Branding**, set the home page to your site, the privacy policy to `<your site>/privacy` and add your site's domain under **Authorized domains**; then **Audience → Publish app**, and set the variable **`GOOGLE_CLIENT_ID`**. Optionally set **`ADMIN_EMAIL`** to your Google email to be able to remove uploaded pictures.
 
 Every push to `main` redeploys automatically. Railway sets `PORT`, and the server uses it.
 
@@ -229,7 +246,8 @@ dead-keys/
 ├─ client/                    React app (Vite)
 │  ├─ public/sounds/          optional recordings + manifest.json
 │  └─ src/
-│     ├─ pages/               Menu, Setup, Game, Race, Debrief, Loadout, Stats, Leaderboard, Settings, HowToPlay
+│     ├─ pages/               Menu, Setup, Game, Race, Online, Debrief, Loadout, Stats, Leaderboard, Settings, HowToPlay,
+│     │                       SignIn, Welcome (also Edit profile), Profile
 │     ├─ components/          Stage (scales a 1440×720 layout), HUD, WpmChart, KeyHeatmap, LevelPath…
 │     ├─ context/ hooks/      settings, progress (server + offline fallback), useGameLoop
 │     ├─ data/                levels, options, characters, weapons
@@ -247,12 +265,14 @@ dead-keys/
 └─ server/                    Express + PostgreSQL
    ├─ src/                    routes, controllers, models, middleware, config, utils
    ├─ src/race/raceServer.js  multiplayer rooms and races (Socket.io)
-   └─ test/                   api.test.js, race.test.js
+   ├─ src/live/liveServer.js  who's online, challenges, activity feed
+   ├─ src/auth/               Google token check, sessions (cookie)
+   └─ test/                   api, accounts, leaderboard, live, race, import
 ```
 
 ## API
 
-All routes except `/api/health` and `/api/leaderboard` need an `X-Player-Id` header.
+Guests send an `X-Player-Id` header; signed-in players are recognised by their session cookie.
 
 Rate limits are per player (240 requests and 30 saved runs a minute), plus 3,000 requests a minute per address against floods. Behind a proxy such as Railway, set `TRUST_PROXY` so the server sees each player's real address (it defaults to 1 hop when it detects Railway).
 
@@ -264,7 +284,17 @@ Rate limits are per player (240 requests and 30 saved runs a minute), plus 3,000
 | `GET /api/runs?limit=` | Recent runs |
 | `PUT /api/player` | Set your leaderboard name |
 | `DELETE /api/progress` | Delete your runs and stats |
-| `GET /api/leaderboard?mode=words&limit=50` | Players ranked by highest level cleared, then best WPM (90%+ accuracy runs first), then accuracy. Returns `{ total, rows, you }`; `you` is your own row even outside the top. Cached for 5 seconds |
+| `GET /api/leaderboard?board=all\|week\|races&mode=words&limit=50` | Signed-in players only (guests get 401). `all`: ranked by highest level cleared, then best WPM (90%+ accuracy runs first), then accuracy. `week`: best WPM this week. `races`: race wins. Returns `{ total, rows, you }`; `you` is your own row even outside the top. Cached for 5 seconds |
+| `GET /api/config` | The Google Client ID for the sign-in button |
+| `POST /api/auth/google` | Sign in with a Google credential; brings the guest's progress across |
+| `POST /api/auth/logout`, `GET /api/auth/me` | Sign out; who is signed in |
+| `GET /api/callsign?name=` | Is this callsign free? |
+| `PUT /api/me` | Change callsign, ninja colour or picture choice |
+| `DELETE /api/me` | Delete your account and all its data |
+| `PUT /api/me/picture`, `DELETE /api/me/picture` | Upload (image body, max 200 KB) or remove your picture |
+| `GET /api/players/:name` | Public profile: stats, badges, 30-day chart (no email, no ids) |
+| `POST /api/players/:name/report` | Report an uploaded picture (hidden after 3 reports) |
+| `GET /api/avatars/:name` | An uploaded picture |
 
 ## Database
 
@@ -286,6 +316,9 @@ Everything has a default, so no `.env` is needed. To change something, copy `.en
 | `PG_POOL_MAX` | `10` | Connections kept open to Postgres |
 | `DB_PATH` | `server/data/dead-keys.db` | The old SQLite file; if it exists, it is copied into Postgres once |
 | `TRUST_PROXY` | 1 on Railway | Proxy hops in front of the server, for per-player rate limits |
+| `GOOGLE_CLIENT_ID` | none | Google sign-in Client ID (public, not a secret). Unset: sign-in is off and everyone plays as a guest |
+| `ADMIN_EMAIL` | none | Your Google email: signed in with it, you can remove any uploaded picture |
+| `FAKE_GOOGLE_SIGNIN` | off | `1` shows a test sign-in button for local development. Ignored when `NODE_ENV=production` |
 
 ## Testing
 
@@ -302,6 +335,7 @@ The tests run against Postgres: an in-memory PGlite database by default, so noth
 - resetting data
 - upgrading an old SQLite file and copying it into Postgres exactly once
 - the leaderboard ranking and per-player rate limits
+- accounts: first sign-in keeps guest progress, a second device's guest progress is merged, unique callsigns, sessions and sign-out, pictures (type check, reports, owner removal), Google photos only when chosen, public profiles without emails or ids, the weekly and race-wins boards, badges and streaks
 - multiplayer races with real Socket.io clients: creating and joining rooms, full rooms, starting, live progress, results and ranking, the host leaving, and a racer dropping out
 
 ## Known limitations
@@ -311,7 +345,7 @@ The tests run against Postgres: an in-memory PGlite database by default, so noth
 
 ## Roadmap
 
-- Accounts, so progress follows you across devices
+- Daily streaks and a friends list
 - A daily challenge with the same words for everyone
 - Rhythm mode and a "blind" mode that hides what you type
 - More environments and recorded sound packs

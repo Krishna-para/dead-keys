@@ -14,8 +14,10 @@ export async function createRun(req, res) {
     await models.keyStats.merge(req.player.id, keys, tx);
   });
 
-  const progress = await buildProgress(models, req.player);
-  res.status(201).json({ cleared, ...progress });
+  // signed-in players earn badges (guests get theirs when they sign in)
+  const [progress, badges] = await Promise.all([buildProgress(models, req.player), req.account ? models.badges.award(req.player.id) : []]);
+  res.status(201).json({ cleared, ...progress, newBadges: badges });
+  if (badges.length) req.app.locals.events.emit('badges', { playerId: req.player.id, badges });
 
   req.app.locals.events.emit('run', {
     playerId: req.player.id,
