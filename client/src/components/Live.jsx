@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLive } from '../context/LiveContext.jsx';
 import { CONTENTS } from '../data/options.js';
+import Avatar from './Avatar.jsx';
 
 const modeLabel = (m) => CONTENTS.find((c) => c.value === m)?.label || m;
 const LENGTH = { 60: '1 min', 120: '2 min', 240: '4 min' };
@@ -69,10 +70,14 @@ export function OnlineList({ className = '' }) {
         <ul className="online-list">
           {players.map((p) => (
             <li key={p.handle} className={`online-row ${p.you ? 'you' : ''}`}>
-              <i className={`st st-${p.state}`} aria-hidden="true" />
+              <span className="online-av">
+                <Avatar avatar={p.avatar} size={34} />
+                <i className={`st st-${p.state}`} aria-hidden="true" />
+              </span>
               <div className="online-text">
                 <div className="online-name">
-                  {p.name}
+                  {p.profile ? <Link to={`/p/${encodeURIComponent(p.name)}`} className="name-link">{p.name}</Link> : p.name}
+                  {!p.profile && !p.you && <span className="tag guest">GUEST</span>}
                   {p.you && <span className="tag">YOU</span>}
                   {p.best && <span className="lvl">LVL {p.best.level}</span>}
                 </div>
@@ -103,7 +108,7 @@ export function OnlineList({ className = '' }) {
   );
 }
 
-const ICON = { level: '▲', rank: '★', pb: '⚡', race: '⚑', win: '🏆' };
+const ICON = { level: '▲', rank: '★', pb: '⚡', race: '⚑', win: '🏆', badge: '🎖️' };
 const ago = (t) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
   return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
@@ -122,7 +127,7 @@ export function ActivityFeed() {
     <ul className="feed" aria-live="polite">
       {feed.map((l, i) => (
         <li key={`${l.at}-${l.text}`} className={`feed-row k-${l.kind} ${i === 0 ? 'new' : ''}`}>
-          <span className="ic" aria-hidden="true">{ICON[l.kind] || '•'}</span>
+          <span className="ic" aria-hidden="true">{l.icon || ICON[l.kind] || '•'}</span>
           <span className="feed-text">
             <span>{l.text}</span>
             <span className="feed-meta">{l.detail} · {ago(l.at)}</span>

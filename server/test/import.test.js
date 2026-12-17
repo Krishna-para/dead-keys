@@ -70,6 +70,7 @@ test('the old SQLite data is copied into Postgres exactly, once', async () => {
 
   // the game reads the copied data normally
   const models = createModels(pg);
+  await pg.query("UPDATE players SET google_sub = 'g-' || id"); // leaderboards list signed-in players: pretend all signed in
   const ranking = await models.runs.ranking('words');
   assert.equal(ranking.length, 40 - 0 - (40 - new Set(expected.filter((r) => r.mode === 'words').map((r) => r.player_id)).size));
   assert.ok(ranking.every((r, i) => i === 0 || ranking[i - 1].level >= r.level));

@@ -49,7 +49,11 @@ export function cleanName(name) {
  * Attaches the race server to an http server.
  * Returns { io, rooms, close } (rooms is exposed for tests).
  */
-export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, onEvent = () => {} } = {}) {
+/**
+ * authenticate(cookieHeader) -> the signed-in player ({ id, name, ... }) or null. Signed-in players race under their
+ * callsign; guests can't take a signed-in player's callsign (they get "(guest)" after it).
+ */
+export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, onEvent = () => {}, authenticate = null, isAccountName = null } = {}) {
   const io = new Server(httpServer, {
     serveClient: false,
     maxHttpBufferSize: 10_000, // race messages are tiny
@@ -181,6 +185,12 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
     if (racers.every((p) => p.result || p.gaveUp || !p.connected)) endRace(room);
   }
 
+  /** A guest can't use a signed-in player's callsign. */
+  async function guestName(name) {
+    if (!isAccountName || !(await isAccountName(name))) return name;
+    return `${name.slice(0, 13)} (guest)`;
+  }
+
   function endRace(room) {
     if (room.state === 'lobby' || !rooms.has(room.code)) return;
     clearTimer(room, 'go');
@@ -201,6 +211,15 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
     for (const p of [...room.players.values()]) {
       p.racing = false;
       if (p.left) room.players.delete(p.id);
+    }
+    if (racers.length > 1) {
+      const accountOf = new Map(racers.map((p) => [p.id, p.accountId]));
+      onEvent('race-results', {
+        settings: room.settings,
+        results: room.lastResults.ranking
+          .map((r, i) => ({ accountId: accountOf.get(r.id), place: i + 1, racers: racers.length, result: r.result }))
+          .filter((r) => r.accountId && r.result),
+      });
     }
     const winner = room.lastResults.ranking[0];
     if (winner?.result && racers.length > 1) {
@@ -227,7 +246,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
       lastResults: null,
       timers: {},
     };
-    room.players.set(pid, { id: pid, name: socket.data.name, slot: 0, socketId: socket.id, connected: true, racing: false, result: null, progress: null });
+    room.players.set(pid, { id: pid, name: socket.data.name, accountId: socket.data.account?.id || null, slot: 0, socketId: socket.id, connected: true, racing: false, result: null, progress: null });
     rooms.set(room.code, room);
     socket.join(room.code);
     socket.data.code = room.code;
@@ -253,7 +272,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
     if (!room) return null;
     leaveCurrentRoom(guestSocket);
     const gid = guestSocket.data.playerId;
-    room.players.set(gid, { id: gid, name: guestSocket.data.name, slot: 1, socketId: guestSocket.id, connected: true, racing: false, result: null, progress: null });
+    room.players.set(gid, { id: gid, name: guestSocket.data.name, accountId: guestSocket.data.account?.id || null, slot: 1, socketId: guestSocket.id, connected: true, racing: false, result: null, progress: null });
     guestSocket.join(room.code);
     guestSocket.data.code = room.code;
     broadcast(room);
@@ -272,7 +291,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
   }
 
   // ---------- connections ----------
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const { playerId, personId, name } = socket.handshake.auth || {};
     if (!isValidPlayerId(playerId)) return next(new Error('invalid player'));
     socket.data.playerId = playerId; // this tab's racing identity (each tab races as its own player)
@@ -280,6 +299,18 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
     socket.data.personId = isValidPlayerId(personId) ? personId : playerId;
     socket.data.name = cleanName(name);
     socket.data.code = null;
+    try {
+      const account = authenticate ? await authenticate(socket.handshake.headers.cookie) : null;
+      if (account) {
+        socket.data.account = account;
+        socket.data.personId = account.id;
+        socket.data.name = account.name;
+      } else {
+        socket.data.name = await guestName(socket.data.name);
+      }
+    } catch (err) {
+      console.error('Could not check the sign-in of a race connection:', err.message);
+    }
     next();
   });
 
@@ -337,7 +368,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
         if (room.state !== 'lobby') return reply(ack, { ok: false, error: 'A race is running in this room. Join when it ends.' });
         if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: `This room is full (${MAX_PLAYERS} players).` });
         leaveCurrentRoom(socket);
-        room.players.set(pid, { id: pid, name: socket.data.name, slot: freeSlot(room), socketId: socket.id, connected: true, racing: false, result: null, progress: null });
+        room.players.set(pid, { id: pid, name: socket.data.name, accountId: socket.data.account?.id || null, slot: freeSlot(room), socketId: socket.id, connected: true, racing: false, result: null, progress: null });
       }
       socket.join(code);
       socket.data.code = code;
@@ -428,6 +459,7 @@ export function attachRace(httpServer, { timers = { setTimeout, clearTimeout }, 
     openRooms,
     roomCounts,
     challengeRoom,
+    guestName,
     close: () => {
       for (const room of rooms.values()) deleteRoom(room);
       io.close();

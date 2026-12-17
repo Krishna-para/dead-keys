@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { ask, getRaceName, getRaceSocket } from '../services/race.js';
 import { useProgressContext } from './ProgressContext.jsx';
 import { useSettings } from '../hooks/useSettings.js';
+import { useAccount } from './AccountContext.jsx';
 import { unlockedLevel } from '../data/levels.js';
 import { toast } from '../utils.js';
 
@@ -16,7 +17,9 @@ export function LiveProvider({ children }) {
   const navigate = useNavigate();
   const { progress } = useProgressContext();
   const { settings } = useSettings();
-  const [name, setName] = useState(() => getRaceName(progress.player?.name));
+  const { account, version } = useAccount();
+  const [guestName, setName] = useState(() => getRaceName(progress.player?.name));
+  const name = account?.name || guestName; // signed-in players always use their callsign
   const socket = useMemo(() => getRaceSocket(name), []);
   const [connected, setConnected] = useState(socket.connected);
   const [summary, setSummary] = useState(null);
@@ -37,6 +40,14 @@ export function LiveProvider({ children }) {
   const levels = progress.totals?.levels || {};
   const bestMode = Object.keys(levels).sort((a, b) => levels[b] - levels[a])[0];
   const best = bestMode && levels[bestMode] > 0 ? { mode: bestMode, level: levels[bestMode] } : null;
+
+  // signing in or out (or a new callsign/picture) reconnects, so the server knows who this is
+  const firstVersion = useRef(version);
+  useEffect(() => {
+    if (version === firstVersion.current) return;
+    socket.disconnect();
+    socket.connect();
+  }, [socket, version]);
 
   // ---------- connection and server events ----------
   useEffect(() => {
@@ -153,8 +164,8 @@ export function LiveProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ connected, summary, feed, incoming, outgoing, activity, name, setName, setActivity, who, challenge, answer }),
-    [connected, summary, feed, incoming, outgoing, activity, name, who, challenge, answer],
+    () => ({ connected, summary, feed, incoming, outgoing, activity, name, setName, signedIn: !!account, setActivity, who, challenge, answer }),
+    [connected, summary, feed, incoming, outgoing, activity, name, account, who, challenge, answer],
   );
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }

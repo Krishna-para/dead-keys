@@ -21,11 +21,12 @@ export default function Stage({ children }) {
   }, []);
 
   const inGame = pathname === '/play';
+  const ownScene = ['/signin', '/welcome', '/account'].includes(pathname); // these pages draw their own animated scene
   return (
     <div className="stage" ref={ref}>
       <div className="ui">
-        {!inGame && <SceneBackdrop />}
-        {!inGame && <div className={`scene-fade ${pathname === '/' ? 'menu' : 'page'}`} />}
+        {!inGame && !ownScene && <SceneBackdrop />}
+        {!inGame && !ownScene && <div className={`scene-fade ${pathname === '/' ? 'menu' : 'page'}`} />}
         {children}
         <Toast />
       </div>

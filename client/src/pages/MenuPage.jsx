@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { LiveCount } from '../components/Live.jsx';
 import { useLive } from '../context/LiveContext.jsx';
+import { useAccount } from '../context/AccountContext.jsx';
+import Avatar from '../components/Avatar.jsx';
 import { MAX_LEVEL, getLevel } from '../data/levels.js';
 import { CONTENTS } from '../data/options.js';
 import { useProgress } from '../hooks/useProgress.js';
@@ -22,6 +24,7 @@ const ITEMS = [
 export default function MenuPage() {
   const { progress, unlocked, cleared, mode } = useProgress(); // the mode picked in Setup
   const { summary } = useLive();
+  const { account, ready } = useAccount();
   const nav = useRef(null);
   const t = progress.totals;
   const current = getLevel(unlocked, mode);
@@ -60,6 +63,14 @@ export default function MenuPage() {
           <span>ACC <b>{t.bestAccuracy ? `${Math.round(t.bestAccuracy)}%` : '—'}</b></span>
           <span>{modeLabel.toUpperCase()} <b>{cleared} / {MAX_LEVEL}</b></span>
           <LiveCount />
+          {ready && (account ? (
+            <Link to={`/p/${encodeURIComponent(account.name)}`} className="me-chip" title="Your profile">
+              <Avatar avatar={account.avatar} size={28} />
+              <span>{account.name}</span>
+            </Link>
+          ) : (
+            <Link to="/signin" className="signin-chip">Sign in</Link>
+          ))}
         </div>
       </div>
 
@@ -80,7 +91,14 @@ export default function MenuPage() {
 
       <div className="operator">
         <div className="row"><span style={{ letterSpacing: '0.18em' }}>{current.name.toUpperCase()}</span><span>{modeLabel.toUpperCase()} · LVL {unlocked} / {MAX_LEVEL}</span></div>
-        <div className="name">{(progress.player?.name || 'Ninja').toUpperCase()}</div>
+        {account ? (
+          <Link to={`/p/${encodeURIComponent(account.name)}`} className="name name-row">
+            <Avatar avatar={account.avatar} size={34} />
+            {account.name.toUpperCase()}
+          </Link>
+        ) : (
+          <div className="name">{(progress.player?.name || 'Ninja').toUpperCase()}</div>
+        )}
         {next ? (
           <>
             <div className="row" style={{ marginTop: 16 }}>

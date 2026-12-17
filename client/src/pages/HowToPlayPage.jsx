@@ -24,6 +24,7 @@ export default function HowToPlayPage() {
           <li key={i}><span className="n">{String(i + 1).padStart(2, '0')}</span><span>{s}</span></li>
         ))}
       </ol>
+      <div className="howto-foot"><a href="/privacy" className="link">Privacy policy</a></div>
     </div>
   );
 }

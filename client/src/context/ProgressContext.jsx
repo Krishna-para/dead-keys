@@ -16,15 +16,21 @@ export function ProgressProvider({ children }) {
     saveLocalProgress(clean);
   }, []);
 
+  /** Loads progress from the server again (after signing in or out). */
+  const reload = useCallback(
+    () =>
+      api
+        .getProgress()
+        .then((p) => {
+          setProgress(p);
+          setOnline(true);
+        })
+        .catch(() => setOnline(false)),
+    [setProgress],
+  );
   useEffect(() => {
-    api
-      .getProgress()
-      .then((p) => {
-        setProgress(p);
-        setOnline(true);
-      })
-      .catch(() => setOnline(false));
-  }, [setProgress]);
+    reload();
+  }, [reload]);
 
   /** Saves a finished run and returns { cleared, progress }. Works offline too. */
   const submitRun = useCallback(
@@ -35,10 +41,10 @@ export function ProgressProvider({ children }) {
         correct: run.correct, wrong: run.wrong, keys: run.keys,
       };
       try {
-        const p = await api.postRun(payload);
+        const { newBadges = [], ...p } = await api.postRun(payload);
         setProgress(p);
         setOnline(true);
-        return { cleared: p.cleared, progress: p };
+        return { cleared: p.cleared, progress: p, newBadges };
       } catch {
         setOnline(false);
         const p = mergeRun(ref.current, payload);
@@ -64,7 +70,10 @@ export function ProgressProvider({ children }) {
     [setProgress],
   );
 
-  const value = useMemo(() => ({ progress, online, submitRun, resetProgress, rename }), [progress, online, submitRun, resetProgress, rename]);
+  const value = useMemo(
+    () => ({ progress, online, submitRun, resetProgress, rename, reload, setProgress }),
+    [progress, online, submitRun, resetProgress, rename, reload, setProgress],
+  );
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 

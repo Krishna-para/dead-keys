@@ -27,7 +27,7 @@ const modeLabel = (m) => CONTENTS.find((c) => c.value === m)?.label || m;
 export default function RacePage() {
   const { code: codeInUrl } = useParams();
   const navigate = useNavigate();
-  const { name, setName } = useLive();
+  const { name, setName, signedIn } = useLive();
   const race = useRace(name);
   const { status, room, results } = race;
   const [started, setStarted] = useState(false); // countdown over, game running
@@ -61,7 +61,7 @@ export default function RacePage() {
       {room ? (
         <Lobby race={race} onLeave={() => { race.leave(); navigate('/race', { replace: true }); }} />
       ) : (
-        <Entry race={race} name={name} setName={setName} codeInUrl={codeInUrl} />
+        <Entry race={race} name={name} setName={setName} signedIn={signedIn} codeInUrl={codeInUrl} />
       )}
       {race.race && !started && (
         <Countdown startsAt={race.race.startsAt} onDone={() => setStarted(true)} settings={race.race.settings} players={room?.players || []} myId={race.myId} />
@@ -72,7 +72,7 @@ export default function RacePage() {
 }
 
 // ---------- before joining a room: the race hub ----------
-function Entry({ race, name, setName, codeInUrl }) {
+function Entry({ race, name, setName, signedIn, codeInUrl }) {
   const { unlocked, mode } = useProgress();
   const [code, setCode] = useState(codeInUrl || '');
   const [error, setError] = useState('');
@@ -112,10 +112,19 @@ function Entry({ race, name, setName, codeInUrl }) {
 
   return (
     <div className="race-hub">
-      <label className="hub-name">
-        <span className="label">Racing as</span>
-        <input className="input" value={name} maxLength={20} aria-label="Your name in races" onChange={(e) => saveName(e.target.value)} />
-      </label>
+      {signedIn ? (
+        <div className="hub-name">
+          <span className="label">Racing as</span>
+          <b className="hub-callsign">{name}</b>
+          <span className="muted" style={{ fontSize: 13 }}>your callsign · race wins count on the leaderboard</span>
+        </div>
+      ) : (
+        <label className="hub-name">
+          <span className="label">Racing as</span>
+          <input className="input" value={name} maxLength={20} aria-label="Your name in races" onChange={(e) => saveName(e.target.value)} />
+          <Link to="/signin" state={{ from: '/race' }} className="link">Sign in to count your race wins →</Link>
+        </label>
+      )}
 
       <div className="hub-choices">
         <section className="rl-card hub-choice">

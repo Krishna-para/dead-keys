@@ -48,8 +48,8 @@ export default function GamePage() {
       if (res.quit) return;
       setResult(res);
       setSave({ saving: true, cleared: false });
-      const { cleared } = await submitRun(res);
-      setSave({ saving: false, cleared });
+      const { cleared, newBadges = [] } = await submitRun(res);
+      setSave({ saving: false, cleared, newBadges });
     },
     [submitRun],
   );
@@ -89,7 +89,7 @@ export default function GamePage() {
       )}
 
       {result && (
-        <DebriefPage result={result} saving={save.saving} cleared={save.cleared} onAgain={again} onNext={nextLevel}
+        <DebriefPage result={result} saving={save.saving} cleared={save.cleared} newBadges={save.newBadges} onAgain={again} onNext={nextLevel}
           onSetup={() => navigate('/setup')} onMenu={() => navigate('/')} />
       )}
     </>

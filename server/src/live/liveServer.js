@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { cleanRaceSettings } from '../../../shared/race.js';
 import { LEVELS_PER_RANK, MAX_LEVEL, MODES, RANKS, rankOf } from '../../../shared/levels.js';
 import { cleanName } from '../race/raceServer.js';
+import { avatarOf } from '../models/account.model.js';
 
 const STATES = ['menu', 'lobby', 'solo', 'race', 'away'];
 const SUMMARY_EVERY_MS = 3000; // counts are sent to everyone at most this often
@@ -131,6 +132,8 @@ export function attachLive({ race, db, events, timers = { setTimeout, clearTimeo
       rows.push({
         handle: p.handle,
         name: p.name,
+        avatar: p.account?.avatar || null,
+        profile: !!p.account,
         you: pid === forPersonId,
         ...describe(st),
         best: p.best,
@@ -146,9 +149,10 @@ export function attachLive({ race, db, events, timers = { setTimeout, clearTimeo
   // ---------- activity feed ----------
   function pushFeed(line, personId = null) {
     if (personId) {
-      const last = feedSeen.get(personId) || 0;
+      const key = line.kind === 'badge' ? `${personId}:badge` : personId; // a badge doesn't use up the player's other line
+      const last = feedSeen.get(key) || 0;
       if (Date.now() - last < FEED_PER_PERSON_MS) return;
-      feedSeen.set(personId, Date.now());
+      feedSeen.set(key, Date.now());
     }
     if (feedQueue.length >= 10) feedQueue.shift(); // keep the newest when it gets busy
     feedQueue.push({ ...line, at: Date.now() });
@@ -183,6 +187,14 @@ export function attachLive({ race, db, events, timers = { setTimeout, clearTimeo
     }
   });
 
+  // New badges (from saved runs, races and signing in), for players who are online and allow the feed.
+  events?.on('badges', ({ playerId, badges }) => {
+    const p = people.get(playerId);
+    if (!p || !p.prefs.feed || !badges.length) return;
+    const b = badges[badges.length - 1]; // the newest one is enough
+    pushFeed({ kind: 'badge', text: `${p.name} earned ${b.name}`, detail: b.hint, icon: b.icon }, playerId);
+  });
+
   // ---------- challenges ----------
   function socketsOf(person) {
     return [...person.sockets.keys()].map((id) => io.sockets.sockets.get(id)).filter(Boolean);
@@ -211,9 +223,14 @@ export function attachLive({ race, db, events, timers = { setTimeout, clearTimeo
         best: null,
         lastChallengeAt: 0,
         pendingFor: null,
+        account: null, // signed-in players: { avatar } shown in the online list, with a link to their profile
       };
       people.set(pid, person);
       byHandle.set(person.handle, pid);
+    }
+    if (socket.data.account) {
+      person.account = { avatar: avatarOf(socket.data.account) };
+      person.name = socket.data.account.name; // signed-in players always appear under their callsign
     }
     person.sockets.set(socket.id, { state: 'menu' });
     summaryDirty = true;
@@ -225,9 +242,15 @@ export function attachLive({ race, db, events, timers = { setTimeout, clearTimeo
       const mode = MODES.includes(body.mode) ? body.mode : undefined;
       const level = Number.isInteger(body.level) && body.level >= 1 && body.level <= MAX_LEVEL ? body.level : undefined;
       person.sockets.set(socket.id, { state, mode, level });
-      if (typeof body.name === 'string' && body.name.trim()) {
-        person.name = cleanName(body.name);
-        socket.data.name = person.name;
+      if (typeof body.name === 'string' && body.name.trim() && !socket.data.account) {
+        const wanted = cleanName(body.name);
+        if (wanted !== person.name) {
+          person.name = wanted;
+          race.guestName(wanted).then((name) => {
+            person.name = name;
+            socket.data.name = name;
+          });
+        }
       }
       if (body.prefs && typeof body.prefs === 'object') {
         person.prefs = { visible: body.prefs.visible !== false, challenges: body.prefs.challenges !== false, feed: body.prefs.feed !== false };

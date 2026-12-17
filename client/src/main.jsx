@@ -15,20 +15,24 @@ import App from './App.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { ProgressProvider } from './context/ProgressContext.jsx';
 import { LiveProvider } from './context/LiveContext.jsx';
+import { AccountProvider } from './context/AccountContext.jsx';
 import './styles/theme.css';
 import './styles/ui.css';
 import './styles/hud.css';
 import './styles/race.css';
 import './styles/live.css';
+import './styles/account.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <SettingsProvider>
         <ProgressProvider>
-          <LiveProvider>
-            <App />
-          </LiveProvider>
+          <AccountProvider>
+            <LiveProvider>
+              <App />
+            </LiveProvider>
+          </AccountProvider>
         </ProgressProvider>
       </SettingsProvider>
     </BrowserRouter>

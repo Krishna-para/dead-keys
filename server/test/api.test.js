@@ -141,16 +141,10 @@ test('invalid runs are rejected', async () => {
   }
 });
 
-test('leaderboard lists players with their level and marks you', async () => {
-  await call('/runs', { method: 'POST', body: goodRun({ score: 9000 }), player: OTHER });
-  const { rows, total, you } = await (await call('/leaderboard?mode=sentences')).json();
-  assert.equal(rows.length, 2);
-  assert.equal(total, 2);
-  assert.ok(rows.every((r) => 'level' in r && 'wpm' in r && 'accuracy' in r));
-  assert.equal(rows.filter((r) => r.isYou).length, 1);
-  assert.equal(you.isYou, true);
-  assert.ok(rows.every((r) => r.playerId === undefined)); // never leak ids
-  assert.equal((await call('/leaderboard?mode=bogus')).status, 400);
+test('guests can play but only signed-in players can see the leaderboard', async () => {
+  const res = await call('/leaderboard?mode=sentences');
+  assert.equal(res.status, 401);
+  assert.match((await res.json()).error, /Only signed-in players can see the leaderboard/);
 });
 
 test('players can rename themselves, with validation', async () => {
@@ -161,6 +155,7 @@ test('players can rename themselves, with validation', async () => {
 });
 
 test('reset deletes only your data', async () => {
+  await call('/runs', { method: 'POST', body: goodRun({ score: 9000 }), player: OTHER });
   const p = await (await call('/progress', { method: 'DELETE' })).json();
   assert.equal(p.totals.runs, 0);
   assert.equal(p.totals.levelCleared, 0);
