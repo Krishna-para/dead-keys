@@ -15,9 +15,12 @@ import WelcomePage from './pages/WelcomePage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import PrivacyPage from './pages/PrivacyPage.jsx';
 import { ChallengePopup } from './components/Live.jsx';
+import PhoneNotice from './components/PhoneNotice.jsx';
 
 export default function App() {
   return (
+    <>
+    <PhoneNotice />
     <Stage>
       <Routes>
         <Route path="/" element={<MenuPage />} />
@@ -40,5 +43,6 @@ export default function App() {
       </Routes>
       <ChallengePopup />
     </Stage>
+    </>
   );
 }

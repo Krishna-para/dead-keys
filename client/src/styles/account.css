@@ -182,3 +182,25 @@
 .privacy p, .privacy ul { margin: 0 0 8px; }
 .privacy ul { padding-left: 22px; }
 .howto-foot { position: absolute; right: 56px; bottom: 28px; }
+
+/* ---------- phones: "grab a keyboard" (drawn outside the scaled stage, at normal phone size) ---------- */
+.phone-notice { position: fixed; inset: 0; z-index: 1000; display: flex; padding: 24px; overflow-y: auto; background: radial-gradient(ellipse at 50% 0%, #10202a 0%, #07090c 70%); color: #eef3f7; font-family: Inter, system-ui, sans-serif; }
+.pn-card { margin: auto; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+.pn-logo { font-family: 'Chakra Petch', system-ui, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.22em; }
+.pn-logo span { color: #3fd0e0; }
+.pn-keys { width: 120px; height: 64px; margin: 18px 0 4px; color: #3fd0e0; }
+.phone-notice h1 { margin: 6px 0 0; font-family: 'Chakra Petch', system-ui, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.1; }
+.phone-notice p { margin: 0; font-size: 16px; line-height: 1.55; color: #a9b6c1; }
+.phone-notice p b { color: #eef3f7; font-weight: 600; }
+.pn-main { margin-top: 10px; width: 100%; min-height: 52px; border: 0; border-radius: 4px; background: #3fd0e0; color: #07090c; font-family: 'Chakra Petch', system-ui, sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.08em; text-transform: uppercase; }
+.pn-link { min-height: 40px; font-size: 14px; color: #3fd0e0; text-decoration: underline; text-underline-offset: 3px; }
+.pn-ghost { width: 100%; min-height: 48px; border: 1px solid #2b3a45; border-radius: 4px; color: #eef3f7; font-size: 15px; }
+.pn-done { color: #5ed38a !important; font-size: 14px !important; word-break: break-all; }
+.pn-small { font-size: 13px !important; color: #7d8b97 !important; }
+@media (max-height: 520px) {
+  .pn-keys { display: none; }
+  .pn-card { gap: 10px; max-width: 520px; }
+  .phone-notice h1 { font-size: 28px; }
+  .pn-main { min-height: 44px; margin-top: 4px; }
+  .pn-ghost { min-height: 42px; }
+}
